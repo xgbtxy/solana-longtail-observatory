@@ -36,8 +36,10 @@
       </div>
 
       <div class="topbar-actions">
-        <div id="snapshot-pill" class="status-pill" title="Snapshot timestamp and Solana RPC verification status">
-          <span class="pulse-dot"></span>
+        <div id="snapshot-pill" class="status-pill freshness-fresh" title="Live snapshot age, UTC timestamp, and Solana RPC verification status">
+          <span id="freshness-dot" class="pulse-dot"></span>
+          <span id="freshness-age-label" class="freshness-tag">LIVE · —h ago</span>
+          <span class="pill-sep" aria-hidden="true">|</span>
           <span id="snapshot-time-label">Loading live snapshot…</span>
         </div>
 
@@ -58,6 +60,14 @@
         </a>
       </div>
     </header>
+
+    <!-- Live Data Provenance & Auto-Refresh Strip -->
+    <div id="source-provenance-chip" class="provenance-strip" aria-label="Live Data Sources and Refresh Cadence">
+      <span class="provenance-label">LIVE DATA PIPELINE</span>
+      <span id="provenance-details" class="provenance-text">
+        CoinGecko API v3 (categories &amp; Solana ecosystem) · GeckoTerminal Solana v2 (8 DEX/launchpad feeds) · Solana Mainnet RPC (<code>getMultipleAccounts</code>) · Daily 06:00 UTC auto-refresh
+      </span>
+    </div>
 
     <!-- Dynamic Executive Insight Banner -->
     <section class="thesis-banner" aria-label="Headline Forensic Insight">
@@ -202,6 +212,17 @@
               <option value="fdv_liq_desc">Sort: FDV/Liq Fragility ↓</option>
               <option value="chg24_desc">Sort: 24h Price Δ ↓</option>
             </select>
+            <div class="export-group" role="group" aria-label="Export and share filtered pools">
+              <button id="btn-export-pools-csv" type="button" class="btn btn-ghost btn-sm" title="Download currently filtered pools as CSV">
+                Export CSV
+              </button>
+              <button id="btn-export-pools-json" type="button" class="btn btn-ghost btn-sm" title="Download currently filtered pools as structured JSON">
+                Export JSON
+              </button>
+              <button id="btn-copy-share-url" type="button" class="btn btn-secondary btn-sm" title="Copy shareable URL preserving active filters &amp; query">
+                Share URL
+              </button>
+            </div>
           </div>
         </div>
 
@@ -256,10 +277,26 @@
         </div>
 
         <div class="card">
-          <div class="card-header">
+          <div class="card-header wrap-gap">
             <div>
               <h2 class="card-title">Sector Capital Share &amp; Regime Readout</h2>
-              <p class="card-subtitle">Live category aggregates sourced via CoinGecko <code>/coins/categories</code>.</p>
+              <p class="card-subtitle">Live category aggregates sourced via CoinGecko <code>/coins/categories</code>. Click a row to filter &amp; share.</p>
+            </div>
+            <div class="filter-bar">
+              <select id="narrative-filter" class="select-control" aria-label="Filter by narrative sector">
+                <option value="all">All Narratives</option>
+              </select>
+              <div class="export-group" role="group" aria-label="Export and share narrative rotation data">
+                <button id="btn-export-narratives-csv" type="button" class="btn btn-ghost btn-sm" title="Download filtered narrative sectors as CSV">
+                  Export CSV
+                </button>
+                <button id="btn-export-narratives-json" type="button" class="btn btn-ghost btn-sm" title="Download filtered narrative sectors as JSON">
+                  Export JSON
+                </button>
+                <button id="btn-copy-narrative-share-url" type="button" class="btn btn-secondary btn-sm" title="Copy shareable URL for active narrative filter">
+                  Share URL
+                </button>
+              </div>
             </div>
           </div>
           <div class="table-scroll">
@@ -276,6 +313,12 @@
               </thead>
               <tbody id="narrative-tbody"></tbody>
             </table>
+          </div>
+          <div class="table-footer">
+            <span id="narrative-count-caption">Showing 0 narrative sectors</span>
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" class="inline-attr">
+              Data by CoinGecko API ↗
+            </a>
           </div>
         </div>
       </div>

@@ -1,0 +1,68 @@
+name: Refresh Live Solana Snapshot (Daily)
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      min_pools:
+        description: 'Minimum live Solana pools required before overwriting docs/data/snapshot.json'
+        required: false
+        default: '40'
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: refresh-solana-snapshot
+  cancel-in-progress: false
+
+jobs:
+  refresh-snapshot:
+    name: Daily CoinGecko + Solana RPC Snapshot Refresh
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Collect live CoinGecko/GeckoTerminal + Solana Mainnet RPC snapshot (with threshold guard)
+        id: collect
+        env:
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+          COINGECKO_DEMO_API_KEY: ${{ secrets.COINGECKO_DEMO_API_KEY }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          MIN_POOLS_THRESHOLD: ${{ inputs.min_pools || '40' }}
+        run: |
+          if node scripts/collect.mjs; then
+            echo "collected=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Live snapshot collector aborted safely (upstream rate-limit or pool/RPC threshold not met). Restoring previous verified snapshot."
+            git checkout -- docs/data/snapshot.json docs/data/daily-story.md docs/data/daily-story.json
+            echo "collected=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify snapshot integrity, forensics & attribution gates
+        run: node --test tests/observatory.test.mjs
+
+      - name: Commit & push verified snapshot to trigger GitHub Pages
+        if: steps.collect.outputs.collected == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/snapshot.json docs/data/daily-story.md docs/data/daily-story.json
+          if git diff --staged --quiet; then
+            echo "No snapshot changes to commit."
+          else
+            STAMP="$(node -e "const fs=require('fs');const s=JSON.parse(fs.readFileSync('docs/data/snapshot.json','utf8'));console.log(s.generatedAt.slice(0,16).replace('T',' ')+' UTC ('+s.summary.totalPools+' pools)');")"
+            git commit -m "chore(data): daily live snapshot refresh ${STAMP}"
+            git push origin HEAD:main
+            gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+          fi

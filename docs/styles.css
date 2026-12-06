@@ -132,12 +132,82 @@ code {
   color: var(--text-secondary);
 }
 
+.status-pill.freshness-fresh {
+  border-color: rgba(20, 241, 149, 0.36);
+}
+
+.status-pill.freshness-aging {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.status-pill.freshness-stale {
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.freshness-tag {
+  font-weight: 700;
+  color: var(--emerald);
+  letter-spacing: 0.03em;
+}
+
+.status-pill.freshness-aging .freshness-tag {
+  color: var(--amber);
+}
+
+.status-pill.freshness-stale .freshness-tag {
+  color: var(--coral);
+}
+
+.status-pill.freshness-aging .pulse-dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+.status-pill.freshness-stale .pulse-dot {
+  background: var(--coral);
+  box-shadow: 0 0 8px var(--coral);
+}
+
+.pill-sep {
+  color: var(--border-strong);
+}
+
 .pulse-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--emerald);
   box-shadow: 0 0 8px var(--emerald);
+}
+
+/* Live Provenance Strip */
+.provenance-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  background: rgba(11, 18, 32, 0.72);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.provenance-label {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--cyan-dim);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.provenance-text {
+  color: var(--text-secondary);
 }
 
 .cg-attribution-badge {
@@ -418,6 +488,13 @@ code {
   gap: 8px;
   flex-wrap: wrap;
   align-items: center;
+}
+
+.export-group {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .input-control,

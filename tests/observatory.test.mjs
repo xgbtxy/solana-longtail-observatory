@@ -15,7 +15,20 @@ import {
   parseMintAccount,
 } from '../docs/lib/analytics.mjs';
 import { fmtTurnoverRatio, generateStories } from '../docs/lib/story-engine.mjs';
-import { buildNarrativeQuadrantSvg, buildSurvivalSvg } from '../docs/app.js';
+import {
+  buildFilteredJsonExport,
+  buildFilteredNarrativesJsonExport,
+  buildNarrativeQuadrantSvg,
+  buildShareUrl,
+  buildSurvivalSvg,
+  formatSnapshotFreshness,
+  getFilteredNarratives,
+  getFilteredPools,
+  narrativesToCsv,
+  parseUrlState,
+  poolsToCsv,
+} from '../docs/app.js';
+import { validateSnapshotData } from '../scripts/collect.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = resolve(__dirname, '..');
@@ -362,5 +375,172 @@ describe('Solana Long-Tail Observatory — Story Determinism, SVG Charts, Embeds
         assert.ok(!(ox > 0 && oy > 0), `Narrative labels overlap: "${boxes[i].text}" vs "${boxes[j].text}"`);
       }
     }
+  });
+
+  it('19. formatSnapshotFreshness() classifies live (<24h), aging (24-72h), stale (>72h), and invalid timestamps', () => {
+    const baseMs = Date.parse('2026-12-07T06:00:00.000Z');
+    const justNow = formatSnapshotFreshness('2026-12-07T05:57:00.000Z', baseMs);
+    assert.equal(justNow.status, 'fresh');
+    assert.equal(justNow.badgeText, 'LIVE · <0.1h ago');
+
+    const fresh = formatSnapshotFreshness('2026-12-07T00:00:00.000Z', baseMs);
+    assert.equal(fresh.status, 'fresh');
+    assert.equal(fresh.ageHours, 6);
+    assert.equal(fresh.badgeText, 'LIVE · 6.0h ago');
+
+    const aging = formatSnapshotFreshness('2026-12-05T18:00:00.000Z', baseMs);
+    assert.equal(aging.status, 'aging');
+    assert.equal(aging.ageHours, 36);
+    assert.match(aging.badgeText, /^AGING · 36\.0h ago/);
+
+    const stale = formatSnapshotFreshness('2026-12-03T06:00:00.000Z', baseMs);
+    assert.equal(stale.status, 'stale');
+    assert.equal(stale.ageHours, 96);
+    assert.match(stale.badgeText, /^STALE · 96\.0h ago/);
+
+    const invalid = formatSnapshotFreshness('not-a-date', baseMs);
+    assert.equal(invalid.status, 'stale');
+    assert.equal(invalid.ageHours, null);
+  });
+
+  it('20. parseUrlState() and buildShareUrl() round-trip ?narrative=...&q=... and pool filters cleanly', () => {
+    const navOnly = parseUrlState('?narrative=ai-agents&q=sol');
+    assert.equal(navOnly.tab, 'narratives');
+    assert.equal(navOnly.narrative, 'ai-agents');
+    assert.equal(navOnly.q, 'sol');
+
+    const poolQuery = parseUrlState('?dex=raydium&verdict=survivors&sort=score_desc&q=BONK');
+    assert.equal(poolQuery.tab, 'survival');
+    assert.equal(poolQuery.dex, 'raydium');
+    assert.equal(poolQuery.verdict, 'survivors');
+    assert.equal(poolQuery.sort, 'score_desc');
+    assert.equal(poolQuery.q, 'BONK');
+
+    const rebuilt = buildShareUrl('https://xgbtxy.github.io/solana-longtail-observatory/', {
+      activeTab: 'narratives',
+      narrativeFilter: 'ai-agents',
+      dexFilter: 'all',
+      verdictFilter: 'all',
+      sortBy: 'volume_desc',
+      searchQuery: 'pump',
+    });
+    assert.equal(
+      rebuilt,
+      'https://xgbtxy.github.io/solana-longtail-observatory/?tab=narratives&narrative=ai-agents&q=pump'
+    );
+
+    const cleanDefault = buildShareUrl('https://xgbtxy.github.io/solana-longtail-observatory/', {
+      activeTab: 'survival',
+      narrativeFilter: 'all',
+      dexFilter: 'all',
+      verdictFilter: 'all',
+      sortBy: 'volume_desc',
+      searchQuery: '',
+    });
+    assert.equal(cleanDefault, 'https://xgbtxy.github.io/solana-longtail-observatory/');
+  });
+
+  it('21. getFilteredPools() and getFilteredNarratives() filter & sort live snapshot accurately', () => {
+    const snap = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+    const allSortedByReserve = getFilteredPools(snap.pools, { sortBy: 'reserve_desc' });
+    assert.equal(allSortedByReserve.length, snap.pools.length);
+    for (let i = 1; i < allSortedByReserve.length; i++) {
+      assert.ok(allSortedByReserve[i - 1].reserveUsd >= allSortedByReserve[i].reserveUsd);
+    }
+
+    const firstPool = snap.pools[0];
+    const matched = getFilteredPools(snap.pools, {
+      dexFilter: firstPool.dexId,
+      searchQuery: firstPool.poolAddress.slice(0, 10),
+    });
+    assert.ok(matched.some((p) => p.poolAddress === firstPool.poolAddress));
+
+    const firstSector = snap.narratives.sectors[0];
+    const matchedNav = getFilteredNarratives(snap.narratives.sectors, {
+      narrativeFilter: firstSector.id,
+    });
+    assert.equal(matchedNav.length, 1);
+    assert.equal(matchedNav[0].id, firstSector.id);
+  });
+
+  it('22. poolsToCsv(), narrativesToCsv(), and JSON export builders preserve RFC 4180 escaping & CoinGecko attribution', () => {
+    const snap = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+    const samplePools = [
+      {
+        ...snap.pools[0],
+        name: 'ALPHA, "TEST" / SOL',
+      },
+    ];
+    const csv = poolsToCsv(samplePools);
+    assert.match(csv, /^name,dex,program,price_usd,/);
+    assert.match(csv, /"ALPHA, ""TEST"" \/ SOL"/);
+    assert.match(csv, /Data by CoinGecko API/);
+
+    const jsonPayload = buildFilteredJsonExport(
+      snap,
+      samplePools,
+      { dexFilter: samplePools[0].dexId, searchQuery: 'ALPHA' },
+      'https://xgbtxy.github.io/solana-longtail-observatory/?q=ALPHA'
+    );
+    assert.equal(jsonPayload.totalMatching, 1);
+    assert.equal(jsonPayload.attribution.label, COINGECKO_ATTRIBUTION.label);
+    assert.equal(jsonPayload.filters.q, 'ALPHA');
+
+    const navCsv = narrativesToCsv(snap.narratives.sectors.slice(0, 2));
+    assert.match(navCsv, /^id,short_name,name,market_cap_usd,/);
+    assert.match(navCsv, /Data by CoinGecko API/);
+
+    const navJson = buildFilteredNarrativesJsonExport(
+      snap,
+      snap.narratives.sectors.slice(0, 1),
+      { narrativeFilter: snap.narratives.sectors[0].id }
+    );
+    assert.equal(navJson.totalMatching, 1);
+    assert.equal(navJson.attribution.url, COINGECKO_ATTRIBUTION.url);
+  });
+
+  it('23. validateSnapshotData() accepts live snapshot and blocks degraded/rate-limited writes', () => {
+    const snap = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+    const okRes = validateSnapshotData(snap);
+    assert.equal(okRes.ok, true, `Live snapshot should pass safety guard: ${okRes.reasons.join('; ')}`);
+
+    const tooFewPools = validateSnapshotData({ ...snap, pools: snap.pools.slice(0, 10) });
+    assert.equal(tooFewPools.ok, false);
+    assert.ok(tooFewPools.reasons.some((r) => r.includes('Pool count')));
+
+    const tooFewRpc = validateSnapshotData({
+      ...snap,
+      summary: { ...snap.summary, solRpcCheckedCount: 3 },
+    });
+    assert.equal(tooFewRpc.ok, false);
+    assert.ok(tooFewRpc.reasons.some((r) => r.includes('Solana RPC')));
+
+    const tooFewNarratives = validateSnapshotData({
+      ...snap,
+      narratives: { ...snap.narratives, sectors: snap.narratives.sectors.slice(0, 2) },
+    });
+    assert.equal(tooFewNarratives.ok, false);
+    assert.ok(tooFewNarratives.reasons.some((r) => r.includes('Narrative sector')));
+  });
+
+  it('24. Daily refresh-snapshot.yml workflow and interactive freshness/export UI controls are wired', () => {
+    const wfPath = resolve(ROOT_DIR, '.github', 'workflows', 'refresh-snapshot.yml');
+    assert.equal(existsSync(wfPath), true, '.github/workflows/refresh-snapshot.yml must exist');
+    const wf = readFileSync(wfPath, 'utf8');
+    assert.match(wf, /cron:\s*'0 6 \* \* \*'/);
+    assert.match(wf, /workflow_dispatch:/);
+    assert.match(wf, /node scripts\/collect\.mjs/);
+    assert.match(wf, /node --test tests\/observatory\.test\.mjs/);
+    assert.match(wf, /git checkout -- docs\/data\/snapshot\.json/);
+
+    const html = readFileSync(resolve(ROOT_DIR, 'docs', 'index.html'), 'utf8');
+    assert.match(html, /id="freshness-age-label"/);
+    assert.match(html, /id="source-provenance-chip"/);
+    assert.match(html, /id="btn-export-pools-csv"/);
+    assert.match(html, /id="btn-export-pools-json"/);
+    assert.match(html, /id="btn-copy-share-url"/);
+    assert.match(html, /id="narrative-filter"/);
+    assert.match(html, /id="btn-export-narratives-csv"/);
+    assert.match(html, /id="btn-export-narratives-json"/);
   });
 });

@@ -19,7 +19,7 @@ Headline 24-hour DEX volume on Solana routinely masks razor-thin exit liquidity,
 2. **Wash-Volume, Sybil Loop & LP-Drain Forensics:** Flags pools where `24h Volume / Pool Reserve > 15x`, cross-checks wallet trade concentration (`24h Txns / Unique Traders > 25`), measures valuation fragility (`FDV / Reserve > 50x`), and separates ongoing wash loops from post-volume drained LPs (`<$500` remaining reserve after `>$10K` volume).
 3. **Live Solana Mainnet RPC Authority Audits:** Performs batched `getMultipleAccounts` (`jsonParsed`) inspections on extracted SPL Token and **Token-2022** base mints to verify whether `mintAuthority` and `freezeAuthority` are genuinely revoked onchain—plus detects Token-2022 `permanentDelegate`, `transferHook`, and `transferFeeConfig` extensions while cleanly separating canonical wrapped/custodial majors (`SOL`, `USDC`, `USDT`, `cbBTC`, `WETH`, `JLP`).
 4. **Solana Narrative Rotation Quadrant:** Maps CoinGecko category capital flows across **24h Market-Cap Momentum (%)** vs. **Volume / Market-Cap Velocity (%)** to classify sectors into *Breakout Inflow*, *High-Velocity Churn*, *Steady Accumulation*, or *Cooling Laggard*.
-5. **Writer Embed Studio & Deterministic Story Engine:** Gives Substack, Mirror, Ghost, X, and Telegram writers frameless `<iframe>` embeds (`?embed=survival`, `?embed=narratives`, `?embed=pool&addr=<pool>`), 1-click SVG / 2x Retina PNG chart downloads, and zero-hallucination daily research briefs.
+5. **Writer Embed Studio, CSV/JSON Export & Deterministic Story Engine:** Gives Substack, Mirror, Ghost, X, and Telegram writers frameless `<iframe>` embeds (`?embed=survival`, `?embed=narratives`, `?embed=pool&addr=<pool>`), 1-click SVG / 2x Retina PNG chart downloads, 1-click filtered `CSV` & `JSON` exports, shareable filter URLs (`?narrative=...&q=...&dex=...&verdict=...`), and zero-hallucination daily research briefs.
 
 ---
 
@@ -91,7 +91,7 @@ npm run collect
 # 4. Regenerate deterministic daily Markdown brief, 5-post X thread & Telegram digest
 npm run story
 
-# 5. Run the 17-test automated verification suite (Node built-in test runner)
+# 5. Run the 24-test automated verification suite (Node built-in test runner)
 npm test
 
 # 6. Launch the local observatory web server at http://127.0.0.1:4173
@@ -126,10 +126,10 @@ solana-longtail-observatory/
 │   ├── generate_story.mjs       # Standalone CLI to rebuild daily stories from snapshot.json
 │   └── serve.mjs                # Zero-dependency local HTTP preview server
 ├── tests/
-│   └── observatory.test.mjs     # 17 automated node:test assertions (math, schema, secrets, attribution)
+│   └── observatory.test.mjs     # 24 automated node:test assertions (math, exports, guards, secrets, attribution)
 └── .github/workflows/
     ├── ci.yml                   # Automated test gate on every push & PR
-    └── refresh-data.yml         # Scheduled 6-hour live snapshot & story auto-refresh
+    └── refresh-snapshot.yml     # Daily UTC 06:00 live snapshot & story auto-refresh with threshold rollback guard
 ```
 
 ---

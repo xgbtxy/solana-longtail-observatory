@@ -15,7 +15,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -196,8 +196,9 @@ async function collectSolanaPools(cgConfig) {
     await sleep(2300); // Polite pacing well within public 30 req/min allowance
   }
 
-  if (rawPoolMap.size < 40) {
-    throw new Error(`Insufficient live pools collected (${rawPoolMap.size} < 40)`);
+  const minPools = Math.max(1, Number.parseInt(process.env.MIN_POOLS_THRESHOLD || '40', 10) || 40);
+  if (rawPoolMap.size < minPools) {
+    throw new Error(`Insufficient live pools collected (${rawPoolMap.size} < ${minPools})`);
   }
 
   // Enrich raw pools with token symbols/names from `included`
@@ -314,6 +315,46 @@ async function collectCoinGeckoNarratives(cgConfig) {
   };
 }
 
+export function validateSnapshotData(snapshot, thresholds = {}) {
+  const minPools = thresholds.minPools ?? 40;
+  const minRpcChecked = thresholds.minRpcChecked ?? 15;
+  const minNarratives = thresholds.minNarratives ?? 5;
+  const reasons = [];
+
+  if (!snapshot || typeof snapshot !== 'object') {
+    return { ok: false, reasons: ['Snapshot payload is not an object'] };
+  }
+  const pools = Array.isArray(snapshot.pools) ? snapshot.pools : [];
+  if (pools.length < minPools) {
+    reasons.push(`Pool count ${pools.length} below minimum threshold ${minPools}`);
+  }
+  const rpcCount = Number(snapshot.summary?.solRpcCheckedCount ?? 0);
+  if (!Number.isFinite(rpcCount) || rpcCount < minRpcChecked) {
+    reasons.push(`Solana RPC audited mint count ${rpcCount} below minimum threshold ${minRpcChecked}`);
+  }
+  const sectors = Array.isArray(snapshot.narratives?.sectors) ? snapshot.narratives.sectors : [];
+  if (sectors.length < minNarratives) {
+    reasons.push(`Narrative sector count ${sectors.length} below minimum threshold ${minNarratives}`);
+  }
+  for (const p of pools) {
+    if (typeof p?.poolAddress !== 'string' || p.poolAddress.length < 20) {
+      reasons.push(`Invalid poolAddress encountered: ${String(p?.poolAddress)}`);
+      break;
+    }
+    if (!Number.isFinite(p.reserveUsd) || p.reserveUsd < 0 || !Number.isFinite(p.volume24hUsd) || p.volume24hUsd < 0) {
+      reasons.push(`Non-finite numeric pool metrics encountered on ${p.poolAddress}`);
+      break;
+    }
+  }
+  return { ok: reasons.length === 0, reasons };
+}
+
+function writeFileAtomic(targetPath, content) {
+  const tmpPath = `${targetPath}.tmp-${process.pid}-${Date.now()}`;
+  writeFileSync(tmpPath, content, 'utf8');
+  renameSync(tmpPath, targetPath);
+}
+
 export async function runCollection() {
   loadDotEnvIfPresent();
   const cgConfig = buildCoinGeckoConfig();
@@ -372,12 +413,24 @@ export async function runCollection() {
     pools,
   };
 
+  const minPools = Math.max(1, Number.parseInt(process.env.MIN_POOLS_THRESHOLD || '40', 10) || 40);
+  const validation = validateSnapshotData(snapshot, { minPools });
+  if (!validation.ok) {
+    throw new Error(`Snapshot safety guard aborted write: ${validation.reasons.join('; ')}`);
+  }
+
   const stories = generateStories(snapshot);
+  const snapshotJsonText = `${JSON.stringify(snapshot, null, 2)}\n`;
+  const storyJsonText = `${JSON.stringify(stories, null, 2)}\n`;
+
+  // Verify JSON round-trip before atomically replacing production files
+  JSON.parse(snapshotJsonText);
+  JSON.parse(storyJsonText);
 
   mkdirSync(DATA_DIR, { recursive: true });
-  writeFileSync(resolve(DATA_DIR, 'snapshot.json'), `${JSON.stringify(snapshot, null, 2)}\n`, 'utf8');
-  writeFileSync(resolve(DATA_DIR, 'daily-story.md'), stories.markdownBrief, 'utf8');
-  writeFileSync(resolve(DATA_DIR, 'daily-story.json'), `${JSON.stringify(stories, null, 2)}\n`, 'utf8');
+  writeFileAtomic(resolve(DATA_DIR, 'snapshot.json'), snapshotJsonText);
+  writeFileAtomic(resolve(DATA_DIR, 'daily-story.md'), stories.markdownBrief);
+  writeFileAtomic(resolve(DATA_DIR, 'daily-story.json'), storyJsonText);
 
   console.log(
     `[observatory] Snapshot saved -> docs/data/snapshot.json & docs/data/daily-story.md ` +

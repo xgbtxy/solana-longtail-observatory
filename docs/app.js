@@ -25,9 +25,327 @@ const state = {
   verdictFilter: 'all',
   sortBy: 'volume_desc',
   searchQuery: '',
+  narrativeFilter: 'all',
   embedType: 'survival',
   embedPoolAddr: '',
 };
+
+const VALID_TABS = new Set(['survival', 'narratives', 'embed', 'story']);
+const VALID_VERDICTS = new Set(['all', 'survivors', 'wash', 'authority', 'fragile', 'token2022']);
+const VALID_SORTS = new Set([
+  'volume_desc',
+  'reserve_desc',
+  'wash_desc',
+  'score_desc',
+  'fdv_liq_desc',
+  'chg24_desc',
+]);
+
+/**
+ * Pure helper: computes snapshot age in hours and freshness status tier.
+ */
+export function formatSnapshotFreshness(generatedAt, nowMs = Date.now()) {
+  const parsed = Date.parse(generatedAt || '');
+  if (!Number.isFinite(parsed)) {
+    return {
+      ageHours: null,
+      ageLabel: 'Unknown age',
+      status: 'stale',
+      badgeText: 'STALE · Unknown',
+    };
+  }
+  const diffMs = Math.max(0, nowMs - parsed);
+  const ageHours = Math.round((diffMs / 3_600_000) * 10) / 10;
+  let ageLabel;
+  if (diffMs < 600_000) {
+    ageLabel = '<0.1h ago';
+  } else if (ageHours < 24) {
+    ageLabel = `${ageHours.toFixed(1)}h ago`;
+  } else {
+    const days = Math.floor(ageHours / 24);
+    ageLabel = `${ageHours.toFixed(1)}h ago (${days}d)`;
+  }
+
+  let status = 'fresh';
+  let prefix = 'LIVE';
+  if (ageHours > 72) {
+    status = 'stale';
+    prefix = 'STALE';
+  } else if (ageHours > 24) {
+    status = 'aging';
+    prefix = 'AGING';
+  }
+
+  return {
+    ageHours,
+    ageLabel,
+    status,
+    badgeText: `${prefix} · ${ageLabel}`,
+  };
+}
+
+/**
+ * Pure helper: parses shareable URL query parameters (?tab=&narrative=&q=&dex=&verdict=&sort=).
+ */
+export function parseUrlState(search = '') {
+  const params = new URLSearchParams(search || '');
+  const rawTab = (params.get('tab') || '').trim();
+  const narrative = (params.get('narrative') || 'all').trim() || 'all';
+  const q = (params.get('q') || '').trim();
+  const dex = (params.get('dex') || 'all').trim() || 'all';
+  const rawVerdict = (params.get('verdict') || 'all').trim();
+  const rawSort = (params.get('sort') || 'volume_desc').trim();
+
+  const verdict = VALID_VERDICTS.has(rawVerdict) ? rawVerdict : 'all';
+  const sort = VALID_SORTS.has(rawSort) ? rawSort : 'volume_desc';
+
+  let tab = 'survival';
+  if (VALID_TABS.has(rawTab)) {
+    tab = rawTab;
+  } else if (narrative !== 'all' && dex === 'all' && verdict === 'all') {
+    tab = 'narratives';
+  }
+
+  return { tab, dex, verdict, sort, q, narrative };
+}
+
+/**
+ * Pure helper: builds canonical shareable URL preserving active observatory filters.
+ */
+export function buildShareUrl(baseUrl, currentState = {}) {
+  const url = new URL(baseUrl || 'https://xgbtxy.github.io/solana-longtail-observatory/');
+  url.search = '';
+  const tab = currentState.activeTab || 'survival';
+  if (VALID_TABS.has(tab) && tab !== 'survival') {
+    url.searchParams.set('tab', tab);
+  }
+  if (currentState.narrativeFilter && currentState.narrativeFilter !== 'all') {
+    url.searchParams.set('narrative', currentState.narrativeFilter);
+  }
+  if (currentState.dexFilter && currentState.dexFilter !== 'all') {
+    url.searchParams.set('dex', currentState.dexFilter);
+  }
+  if (currentState.verdictFilter && currentState.verdictFilter !== 'all') {
+    url.searchParams.set('verdict', currentState.verdictFilter);
+  }
+  if (currentState.sortBy && currentState.sortBy !== 'volume_desc') {
+    url.searchParams.set('sort', currentState.sortBy);
+  }
+  const q = (currentState.searchQuery || '').trim();
+  if (q) {
+    url.searchParams.set('q', q);
+  }
+  return url.toString();
+}
+
+/**
+ * Pure helper: filters and sorts Solana pool rows according to active UI filters.
+ */
+export function getFilteredPools(pools = [], filters = {}) {
+  const dexFilter = filters.dexFilter || 'all';
+  const verdictFilter = filters.verdictFilter || 'all';
+  const sortBy = filters.sortBy || 'volume_desc';
+  const q = (filters.searchQuery || '').trim().toLowerCase();
+
+  const filtered = (Array.isArray(pools) ? pools : []).filter((p) => {
+    if (dexFilter !== 'all' && p.dexId !== dexFilter) return false;
+    if (verdictFilter === 'survivors' && p.verdict !== 'HIGH_CONVICTION_SURVIVOR') return false;
+    if (verdictFilter === 'wash' && !p.washAnomaly) return false;
+    if (verdictFilter === 'authority' && p.verdict !== 'AUTHORITY_RISK') return false;
+    if (verdictFilter === 'fragile' && !p.fragileFdv) return false;
+    if (verdictFilter === 'token2022' && p.authority?.program !== 'token-2022') return false;
+    if (q) {
+      const hay = `${p.name || ''} ${p.baseSymbol || ''} ${p.baseTokenName || ''} ${p.poolAddress || ''} ${p.subjectMint || ''} ${p.dexLabel || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const sorters = {
+    volume_desc: (a, b) => b.volume24hUsd - a.volume24hUsd,
+    reserve_desc: (a, b) => b.reserveUsd - a.reserveUsd,
+    wash_desc: (a, b) => b.washRatio - a.washRatio,
+    score_desc: (a, b) => b.forensicScore - a.forensicScore || b.reserveUsd - a.reserveUsd,
+    fdv_liq_desc: (a, b) => (b.fdvLiquidityRatio || 0) - (a.fdvLiquidityRatio || 0),
+    chg24_desc: (a, b) => b.priceChange24hPct - a.priceChange24hPct,
+  };
+  return filtered.sort(sorters[sortBy] || sorters.volume_desc);
+}
+
+/**
+ * Pure helper: filters narrative rotation sectors by selected narrative slug/name or search query.
+ */
+export function getFilteredNarratives(sectors = [], filters = {}) {
+  const target = (filters.narrativeFilter || 'all').trim().toLowerCase();
+  const q = (filters.searchQuery || '').trim().toLowerCase();
+
+  return (Array.isArray(sectors) ? sectors : []).filter((s) => {
+    if (target !== 'all') {
+      const idMatch = String(s.id || '').toLowerCase() === target;
+      const shortMatch = String(s.shortName || '').toLowerCase() === target;
+      const nameMatch = String(s.name || '').toLowerCase() === target;
+      if (!idMatch && !shortMatch && !nameMatch) return false;
+    }
+    if (q) {
+      const hay = `${s.id || ''} ${s.shortName || ''} ${s.name || ''} ${s.thesis || ''} ${s.quadrantLabel || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function csvCell(value) {
+  const s = value === null || value === undefined ? '' : String(value);
+  if (/[",\r\n]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+/**
+ * Pure helper: serializes filtered Solana pools to RFC 4180 CSV with CoinGecko attribution.
+ */
+export function poolsToCsv(pools = []) {
+  const headers = [
+    'name',
+    'dex',
+    'program',
+    'price_usd',
+    'change_24h_pct',
+    'reserve_usd',
+    'fdv_usd',
+    'volume_24h_usd',
+    'wash_ratio',
+    'fdv_liq_ratio',
+    'txns_24h',
+    'unique_traders_24h',
+    'mint_revoked',
+    'freeze_revoked',
+    'authority_status',
+    'verdict',
+    'forensic_score',
+    'pool_address',
+    'subject_mint',
+    'geckoterminal_url',
+    'solscan_url',
+    'attribution',
+  ];
+  const lines = [headers.join(',')];
+  for (const p of pools) {
+    lines.push(
+      [
+        p.name,
+        p.dexLabel || p.dexId,
+        p.authority?.program || 'spl-token',
+        p.priceUsd,
+        p.priceChange24hPct,
+        p.reserveUsd,
+        p.fdvUsd,
+        p.volume24hUsd,
+        p.washRatio,
+        p.fdvLiquidityRatio ?? '',
+        p.txns24h,
+        p.uniqueTraders24h,
+        p.authority?.checked ? p.authority.mintRevoked : '',
+        p.authority?.checked ? p.authority.freezeRevoked : '',
+        p.authority?.authorityStatus || 'UNVERIFIED',
+        p.verdict,
+        p.forensicScore,
+        p.poolAddress,
+        p.subjectMint,
+        p.links?.geckoterminal || '',
+        p.links?.solscanMint || '',
+        COINGECKO_ATTRIBUTION.label,
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Pure helper: serializes filtered narrative rotation sectors to RFC 4180 CSV.
+ */
+export function narrativesToCsv(sectors = []) {
+  const headers = [
+    'id',
+    'short_name',
+    'name',
+    'market_cap_usd',
+    'sector_share_pct',
+    'change_24h_pct',
+    'velocity_pct',
+    'quadrant',
+    'quadrant_label',
+    'thesis',
+    'coingecko_url',
+    'attribution',
+  ];
+  const lines = [headers.join(',')];
+  for (const s of sectors) {
+    lines.push(
+      [
+        s.id,
+        s.shortName,
+        s.name,
+        s.marketCapUsd,
+        s.sectorSharePct,
+        s.change24hPct,
+        s.velocityPct,
+        s.quadrant,
+        s.quadrantLabel,
+        s.thesis,
+        s.coingeckoUrl || '',
+        COINGECKO_ATTRIBUTION.label,
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+/**
+ * Pure helper: builds structured JSON export payload for filtered Solana pools.
+ */
+export function buildFilteredJsonExport(snapshot, filteredPools = [], filters = {}, shareUrl = '') {
+  return {
+    exportedAt: new Date().toISOString(),
+    snapshotGeneratedAt: snapshot?.generatedAt || null,
+    attribution: COINGECKO_ATTRIBUTION,
+    shareUrl: shareUrl || snapshot?.liveUrl || '',
+    filters: {
+      dex: filters.dexFilter || 'all',
+      verdict: filters.verdictFilter || 'all',
+      sort: filters.sortBy || 'volume_desc',
+      q: (filters.searchQuery || '').trim(),
+      narrative: filters.narrativeFilter || 'all',
+    },
+    totalMatching: filteredPools.length,
+    totalSnapshotPools: snapshot?.pools?.length || 0,
+    pools: filteredPools,
+  };
+}
+
+/**
+ * Pure helper: builds structured JSON export payload for filtered narrative sectors.
+ */
+export function buildFilteredNarrativesJsonExport(snapshot, filteredSectors = [], filters = {}, shareUrl = '') {
+  return {
+    exportedAt: new Date().toISOString(),
+    snapshotGeneratedAt: snapshot?.generatedAt || null,
+    attribution: COINGECKO_ATTRIBUTION,
+    shareUrl: shareUrl || snapshot?.liveUrl || '',
+    filters: {
+      narrative: filters.narrativeFilter || 'all',
+      q: (filters.searchQuery || '').trim(),
+    },
+    totalMatching: filteredSectors.length,
+    totalSnapshotSectors: snapshot?.narratives?.sectors?.length || 0,
+    sectors: filteredSectors,
+  };
+}
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -586,6 +904,55 @@ function buildEmbedCardHtml(type, poolAddr = '') {
   `;
 }
 
+function getCanonicalBaseUrl() {
+  const isLocalHost =
+    window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+  return isLocalHost
+    ? state.snapshot?.liveUrl || 'https://xgbtxy.github.io/solana-longtail-observatory/'
+    : new URL('./', window.location.href).href.split('?')[0];
+}
+
+function syncUrlQueryParams() {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  const currentParams = new URLSearchParams(window.location.search);
+  if (currentParams.get('embed')) return;
+  const nextUrl = buildShareUrl(window.location.href, state);
+  const parsed = new URL(nextUrl);
+  const nextRelative = `${window.location.pathname}${parsed.search}${window.location.hash}`;
+  window.history.replaceState(null, '', nextRelative);
+}
+
+function updateFreshnessBanner() {
+  const snap = state.snapshot;
+  if (!snap) return;
+  const sum = snap.summary || {};
+  const freshness = formatSnapshotFreshness(snap.generatedAt, Date.now());
+  const pill = document.getElementById('snapshot-pill');
+  const ageEl = document.getElementById('freshness-age-label');
+  const timeEl = document.getElementById('snapshot-time-label');
+  const provEl = document.getElementById('provenance-details');
+
+  if (pill) {
+    pill.classList.remove('freshness-fresh', 'freshness-aging', 'freshness-stale');
+    pill.classList.add(`freshness-${freshness.status}`);
+    pill.title = `Live snapshot age: ${freshness.ageLabel} · Generated ${snap.generatedAt} · CoinGecko API (${snap.dataSources?.coingeckoApiTier || 'public'}) + Solana Mainnet RPC`;
+  }
+  if (ageEl) {
+    ageEl.textContent = freshness.badgeText;
+  }
+  if (timeEl) {
+    timeEl.textContent =
+      `${snap.generatedAt.slice(0, 16).replace('T', ' ')} UTC · ${sum.totalPools} pools · ${sum.solRpcCheckedCount} RPC-audited`;
+  }
+  if (provEl) {
+    const feedCount = snap.dataSources?.geckoterminalEndpoints?.length || 8;
+    const tier = snap.dataSources?.coingeckoApiTier || 'public';
+    provEl.innerHTML =
+      `CoinGecko API v3 (<code>${escapeHtml(tier)}</code>) · GeckoTerminal Solana v2 (${feedCount} DEX/launchpad feeds) · ` +
+      `Solana Mainnet RPC (<code>getMultipleAccounts</code>, ${sum.solRpcCheckedCount} mints audited) · Automated daily 06:00 UTC refresh`;
+  }
+}
+
 function renderObservatory() {
   const snap = state.snapshot;
   if (!snap) return;
@@ -607,8 +974,7 @@ function renderObservatory() {
   const sum = snap.summary || {};
   const navSum = snap.narratives?.summary || {};
 
-  document.getElementById('snapshot-time-label').textContent =
-    `${snap.generatedAt.slice(0, 16).replace('T', ' ')} UTC · ${sum.totalPools} pools · ${sum.solRpcCheckedCount} RPC-audited`;
+  updateFreshnessBanner();
 
   document.getElementById('headline-thesis').innerHTML =
     state.stories.headlineInsight.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -664,7 +1030,11 @@ function renderObservatory() {
     snap.generatedAt,
     'svg-narratives'
   );
+  populateNarrativeSelect(snap.narratives?.sectors || []);
   renderNarrativeTables(snap.narratives);
+
+  // Apply active tab hydrated from URL state
+  switchTab(state.activeTab, { syncUrl: false });
 
   // Tab 3: Writer Embed Studio
   populateEmbedPoolPicker(snap.pools);
@@ -720,6 +1090,7 @@ function renderVenueMatrix(matrix = []) {
       if (sel) sel.value = state.dexFilter;
       renderVenueMatrix(state.snapshot.survivalMatrix);
       renderPoolTable();
+      syncUrlQueryParams();
     });
   });
 }
@@ -729,30 +1100,7 @@ function renderPoolTable() {
   const tbody = document.getElementById('pool-forensics-tbody');
   if (!snap || !tbody) return;
 
-  const q = state.searchQuery.trim().toLowerCase();
-  let filtered = snap.pools.filter((p) => {
-    if (state.dexFilter !== 'all' && p.dexId !== state.dexFilter) return false;
-    if (state.verdictFilter === 'survivors' && p.verdict !== 'HIGH_CONVICTION_SURVIVOR') return false;
-    if (state.verdictFilter === 'wash' && !p.washAnomaly) return false;
-    if (state.verdictFilter === 'authority' && p.verdict !== 'AUTHORITY_RISK') return false;
-    if (state.verdictFilter === 'fragile' && !p.fragileFdv) return false;
-    if (state.verdictFilter === 'token2022' && p.authority?.program !== 'token-2022') return false;
-    if (q) {
-      const hay = `${p.name} ${p.baseSymbol} ${p.baseTokenName} ${p.poolAddress} ${p.subjectMint} ${p.dexLabel}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-
-  const sorters = {
-    volume_desc: (a, b) => b.volume24hUsd - a.volume24hUsd,
-    reserve_desc: (a, b) => b.reserveUsd - a.reserveUsd,
-    wash_desc: (a, b) => b.washRatio - a.washRatio,
-    score_desc: (a, b) => b.forensicScore - a.forensicScore || b.reserveUsd - a.reserveUsd,
-    fdv_liq_desc: (a, b) => (b.fdvLiquidityRatio || 0) - (a.fdvLiquidityRatio || 0),
-    chg24_desc: (a, b) => b.priceChange24hPct - a.priceChange24hPct,
-  };
-  filtered.sort(sorters[state.sortBy] || sorters.volume_desc);
+  const filtered = getFilteredPools(snap.pools, state);
 
   document.getElementById('pool-count-caption').textContent =
     `Showing ${filtered.length} of ${snap.pools.length} live Solana pools`;
@@ -831,9 +1179,40 @@ function renderPoolTable() {
   });
 }
 
+function populateNarrativeSelect(sectors = []) {
+  const sel = document.getElementById('narrative-filter');
+  if (!sel) return;
+  const current = state.narrativeFilter;
+  sel.innerHTML =
+    `<option value="all">All Narratives (${sectors.length})</option>` +
+    sectors
+      .map(
+        (s) =>
+          `<option value="${escapeHtml(s.id)}">${escapeHtml(s.shortName)} (${fmtPct(s.change24hPct, true)})</option>`
+      )
+      .join('');
+  const matched = sectors.find(
+    (s) =>
+      String(s.id || '').toLowerCase() === current.toLowerCase() ||
+      String(s.shortName || '').toLowerCase() === current.toLowerCase()
+  );
+  if (matched) {
+    state.narrativeFilter = matched.id;
+    sel.value = matched.id;
+  } else {
+    sel.value = 'all';
+  }
+}
+
 function renderNarrativeTables(narratives = {}) {
-  const sectors = Array.isArray(narratives.sectors) ? narratives.sectors : [];
+  const allSectors = Array.isArray(narratives.sectors) ? narratives.sectors : [];
+  const sectors = getFilteredNarratives(allSectors, state);
   const nTbody = document.getElementById('narrative-tbody');
+  const countCaption = document.getElementById('narrative-count-caption');
+  if (countCaption) {
+    countCaption.textContent =
+      `Showing ${sectors.length} of ${allSectors.length} Solana narrative sectors`;
+  }
   if (nTbody) {
     const qBadge = {
       BREAKOUT_INFLOW: 'badge-emerald',
@@ -842,9 +1221,10 @@ function renderNarrativeTables(narratives = {}) {
       COOLING_ROTATION: 'badge-coral',
     };
     nTbody.innerHTML = sectors
-      .map(
-        (s) => `
-        <tr>
+      .map((s) => {
+        const isActive = state.narrativeFilter === s.id;
+        return `
+        <tr class="clickable-row ${isActive ? 'active-row' : ''}" data-narrative-row="${escapeHtml(s.id)}">
           <td>
             <a href="${escapeHtml(s.coingeckoUrl)}" target="_blank" rel="noopener noreferrer" class="cell-primary">${escapeHtml(s.shortName)} ↗</a>
             <div class="cell-sub">${escapeHtml(s.thesis)}</div>
@@ -855,9 +1235,21 @@ function renderNarrativeTables(narratives = {}) {
           <td class="num">${fmtPct(s.velocityPct)}</td>
           <td><span class="badge ${qBadge[s.quadrant] || 'badge-neutral'}">${escapeHtml(s.quadrantLabel)}</span></td>
         </tr>
-      `
-      )
+      `;
+      })
       .join('');
+
+    nTbody.querySelectorAll('[data-narrative-row]').forEach((tr) => {
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        const clicked = tr.getAttribute('data-narrative-row');
+        state.narrativeFilter = state.narrativeFilter === clicked ? 'all' : clicked;
+        const sel = document.getElementById('narrative-filter');
+        if (sel) sel.value = state.narrativeFilter;
+        renderNarrativeTables(state.snapshot?.narratives || {});
+        syncUrlQueryParams();
+      });
+    });
   }
 
   const gainersTbody = document.getElementById('movers-gainers-tbody');
@@ -1044,16 +1436,20 @@ function triggerDownload(blob, filename) {
   }, 500);
 }
 
-function switchTab(tabName) {
-  state.activeTab = tabName;
+function switchTab(tabName, { syncUrl = true } = {}) {
+  const nextTab = VALID_TABS.has(tabName) ? tabName : 'survival';
+  state.activeTab = nextTab;
   document.querySelectorAll('.tab-btn').forEach((btn) => {
-    const active = btn.getAttribute('data-tab') === tabName;
+    const active = btn.getAttribute('data-tab') === nextTab;
     btn.classList.toggle('active', active);
     btn.setAttribute('aria-selected', String(active));
   });
   ['survival', 'narratives', 'embed', 'story'].forEach((id) => {
-    document.getElementById(`panel-${id}`)?.classList.toggle('hidden', id !== tabName);
+    document.getElementById(`panel-${id}`)?.classList.toggle('hidden', id !== nextTab);
   });
+  if (syncUrl) {
+    syncUrlQueryParams();
+  }
 }
 
 /**
@@ -1211,27 +1607,95 @@ function wireEvents() {
     if (sel) sel.value = 'all';
     renderVenueMatrix(state.snapshot?.survivalMatrix || []);
     renderPoolTable();
+    syncUrlQueryParams();
   });
 
   document.getElementById('pool-search')?.addEventListener('input', (e) => {
     state.searchQuery = e.target.value;
     renderPoolTable();
+    if (state.snapshot?.narratives) renderNarrativeTables(state.snapshot.narratives);
+    syncUrlQueryParams();
   });
 
   document.getElementById('pool-dex-filter')?.addEventListener('change', (e) => {
     state.dexFilter = e.target.value;
     renderVenueMatrix(state.snapshot?.survivalMatrix || []);
     renderPoolTable();
+    syncUrlQueryParams();
   });
 
   document.getElementById('pool-verdict-filter')?.addEventListener('change', (e) => {
     state.verdictFilter = e.target.value;
     renderPoolTable();
+    syncUrlQueryParams();
   });
 
   document.getElementById('pool-sort')?.addEventListener('change', (e) => {
     state.sortBy = e.target.value;
     renderPoolTable();
+    syncUrlQueryParams();
+  });
+
+  document.getElementById('btn-export-pools-csv')?.addEventListener('click', () => {
+    if (!state.snapshot) return;
+    const filtered = getFilteredPools(state.snapshot.pools, state);
+    const csv = poolsToCsv(filtered);
+    const stamp = (state.snapshot.generatedAt || '').slice(0, 10) || 'live';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    triggerDownload(blob, `solana-observatory-pools-${stamp}.csv`);
+    showToast(`Exported ${filtered.length} pools to CSV`);
+  });
+
+  document.getElementById('btn-export-pools-json')?.addEventListener('click', () => {
+    if (!state.snapshot) return;
+    const filtered = getFilteredPools(state.snapshot.pools, state);
+    const shareUrl = buildShareUrl(getCanonicalBaseUrl(), state);
+    const payload = buildFilteredJsonExport(state.snapshot, filtered, state, shareUrl);
+    const stamp = (state.snapshot.generatedAt || '').slice(0, 10) || 'live';
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+      type: 'application/json;charset=utf-8',
+    });
+    triggerDownload(blob, `solana-observatory-pools-${stamp}.json`);
+    showToast(`Exported ${filtered.length} pools to JSON`);
+  });
+
+  document.getElementById('btn-copy-share-url')?.addEventListener('click', () => {
+    const shareUrl = buildShareUrl(getCanonicalBaseUrl(), state);
+    copyText(shareUrl, 'Copied shareable filtered URL');
+  });
+
+  document.getElementById('narrative-filter')?.addEventListener('change', (e) => {
+    state.narrativeFilter = e.target.value;
+    renderNarrativeTables(state.snapshot?.narratives || {});
+    syncUrlQueryParams();
+  });
+
+  document.getElementById('btn-export-narratives-csv')?.addEventListener('click', () => {
+    if (!state.snapshot?.narratives) return;
+    const filtered = getFilteredNarratives(state.snapshot.narratives.sectors || [], state);
+    const csv = narrativesToCsv(filtered);
+    const stamp = (state.snapshot.generatedAt || '').slice(0, 10) || 'live';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    triggerDownload(blob, `solana-observatory-narratives-${stamp}.csv`);
+    showToast(`Exported ${filtered.length} narrative sectors to CSV`);
+  });
+
+  document.getElementById('btn-export-narratives-json')?.addEventListener('click', () => {
+    if (!state.snapshot?.narratives) return;
+    const filtered = getFilteredNarratives(state.snapshot.narratives.sectors || [], state);
+    const shareUrl = buildShareUrl(getCanonicalBaseUrl(), state);
+    const payload = buildFilteredNarrativesJsonExport(state.snapshot, filtered, state, shareUrl);
+    const stamp = (state.snapshot.generatedAt || '').slice(0, 10) || 'live';
+    const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], {
+      type: 'application/json;charset=utf-8',
+    });
+    triggerDownload(blob, `solana-observatory-narratives-${stamp}.json`);
+    showToast(`Exported ${filtered.length} narrative sectors to JSON`);
+  });
+
+  document.getElementById('btn-copy-narrative-share-url')?.addEventListener('click', () => {
+    const shareUrl = buildShareUrl(getCanonicalBaseUrl(), state);
+    copyText(shareUrl, 'Copied shareable narrative URL');
   });
 
   document.querySelectorAll('[data-export-svg]').forEach((btn) => {
@@ -1294,13 +1758,33 @@ function wireEvents() {
   document.getElementById('btn-live-refresh')?.addEventListener('click', refreshLiveFromBrowser);
 }
 
+function hydrateStateFromUrl() {
+  if (typeof window === 'undefined') return;
+  const parsed = parseUrlState(window.location.search);
+  state.activeTab = parsed.tab;
+  state.dexFilter = parsed.dex;
+  state.verdictFilter = parsed.verdict;
+  state.sortBy = parsed.sort;
+  state.searchQuery = parsed.q;
+  state.narrativeFilter = parsed.narrative;
+
+  const searchEl = document.getElementById('pool-search');
+  const verdictEl = document.getElementById('pool-verdict-filter');
+  const sortEl = document.getElementById('pool-sort');
+  if (searchEl) searchEl.value = state.searchQuery;
+  if (verdictEl) verdictEl.value = state.verdictFilter;
+  if (sortEl) sortEl.value = state.sortBy;
+}
+
 async function boot() {
+  hydrateStateFromUrl();
   wireEvents();
   try {
     const res = await fetch('./data/snapshot.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     state.snapshot = await res.json();
     renderObservatory();
+    setInterval(() => updateFreshnessBanner(), 60_000);
   } catch (err) {
     const el = document.getElementById('headline-thesis');
     if (el) {
