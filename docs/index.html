@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solana Long-Tail Observatory — Liquidity Survival, Wash Forensics &amp; Narrative Rotation</title>
+  <meta name="description" content="Institutional onchain analytics &amp; publishable media studio for Solana long-tail DEX pools: launchpad survival tiers, wash-volume detection, Solana RPC mint/freeze authority audits, and CoinGecko narrative rotation." />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Frameless Embed Container (activated automatically when ?embed=survival|narratives|pool is present) -->
+  <main id="embed-root" class="embed-root hidden" aria-live="polite"></main>
+
+  <!-- Full Interactive Observatory Shell -->
+  <div id="app-shell" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-glyph" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="28" height="28" role="img">
+            <defs>
+              <linearGradient id="solGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#14f195" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+            </defs>
+            <rect x="2" y="2" width="28" height="28" rx="7" fill="#0d1729" stroke="url(#solGrad)" stroke-width="1.6" />
+            <path d="M8 21.5L13.5 15.5L17.5 18.5L24 10.5" fill="none" stroke="url(#solGrad)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="24" cy="10.5" r="2.3" fill="#14f195" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-kicker">SOLANA ONCHAIN FORENSICS &amp; MEDIA TERMINAL</div>
+          <h1 class="brand-title">Solana Long-Tail Observatory</h1>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="snapshot-pill" class="status-pill" title="Snapshot timestamp and Solana RPC verification status">
+          <span class="pulse-dot"></span>
+          <span id="snapshot-time-label">Loading live snapshot…</span>
+        </div>
+
+        <button id="btn-live-refresh" type="button" class="btn btn-secondary" title="Pull fresh pools &amp; category metrics directly from CoinGecko / GeckoTerminal + Solana RPC">
+          <span class="btn-icon" aria-hidden="true">↻</span>
+          <span id="btn-live-refresh-label">Refresh Live API</span>
+        </button>
+
+        <a
+          href="https://www.coingecko.com/en/api"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="cg-attribution-badge"
+          title="Market, pool &amp; narrative data powered by CoinGecko API"
+        >
+          <span class="cg-dot" aria-hidden="true"></span>
+          <span>Data by CoinGecko API ↗</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Dynamic Executive Insight Banner -->
+    <section class="thesis-banner" aria-label="Headline Forensic Insight">
+      <div class="thesis-tag">LIVE THESIS</div>
+      <p id="headline-thesis" class="thesis-text">
+        Synthesizing Solana launchpad liquidity survival, wash-volume ratios, and SPL mint/freeze authority audits…
+      </p>
+    </section>
+
+    <!-- 6-Card Institutional KPI Strip -->
+    <section id="kpi-grid" class="kpi-grid" aria-label="Observatory Key Metrics">
+      <article class="kpi-card">
+        <div class="kpi-label">Audited Solana Pools</div>
+        <div id="kpi-pools" class="kpi-value">—</div>
+        <div id="kpi-pools-sub" class="kpi-sub">Across 6 DEX &amp; launchpad venues</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">&gt;$50K Exit Survival Rate</div>
+        <div id="kpi-survival" class="kpi-value text-emerald">—</div>
+        <div id="kpi-survival-sub" class="kpi-sub">Median pool reserve: —</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Wash-Volume Flags (&gt;15x)</div>
+        <div id="kpi-wash" class="kpi-value text-coral">—</div>
+        <div id="kpi-wash-sub" class="kpi-sub">24h Vol / Pool Reserve &gt; 15x</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Onchain Authority Hygiene</div>
+        <div id="kpi-hygiene" class="kpi-value text-cyan">—</div>
+        <div id="kpi-hygiene-sub" class="kpi-sub">Solana Mainnet RPC audited</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">Narrative Rotation Leader</div>
+        <div id="kpi-narrative" class="kpi-value">—</div>
+        <div id="kpi-narrative-sub" class="kpi-sub">Leader–laggard spread: —</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">SOL Macro Benchmark</div>
+        <div id="kpi-sol" class="kpi-value">—</div>
+        <div id="kpi-sol-sub" class="kpi-sub">24h ecosystem benchmark</div>
+      </article>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-nav" role="tablist" aria-label="Observatory Views">
+      <button type="button" role="tab" aria-selected="true" data-tab="survival" class="tab-btn active">
+        1. Launchpad Survival Forensics
+      </button>
+      <button type="button" role="tab" aria-selected="false" data-tab="narratives" class="tab-btn">
+        2. Solana Narrative Rotation
+      </button>
+      <button type="button" role="tab" aria-selected="false" data-tab="embed" class="tab-btn">
+        3. Writer Embed Studio
+      </button>
+      <button type="button" role="tab" aria-selected="false" data-tab="story" class="tab-btn">
+        4. Shareable Data Story
+      </button>
+    </nav>
+
+    <!-- TAB 1: LAUNCHPAD SURVIVAL FORENSICS -->
+    <section id="panel-survival" role="tabpanel" class="tab-panel active">
+      <div class="panel-grid-top">
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Launchpad &amp; DEX Cohort Survival vs. Wash-Volume Matrix</h2>
+              <p class="card-subtitle">
+                Comparing real exit-liquidity survival (&gt;$10K / &gt;$50K depth), &gt;15x wash-turnover anomalies, and onchain SPL authority hygiene by venue.
+              </p>
+            </div>
+            <div class="card-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" data-export-svg="svg-survival" data-filename="solana-launchpad-survival">
+                Download SVG
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" data-export-png="svg-survival" data-filename="solana-launchpad-survival">
+                Download PNG
+              </button>
+            </div>
+          </div>
+          <div id="survival-chart-wrap" class="svg-stage"></div>
+        </div>
+
+        <div class="card venue-matrix-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Venue Forensic Scorecard</h2>
+              <p class="card-subtitle">Click any venue row to filter the live pool table below.</p>
+            </div>
+            <button id="btn-reset-dex" type="button" class="btn btn-ghost btn-sm">Show All</button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Venue</th>
+                  <th class="num">Pools</th>
+                  <th class="num">Median Liq</th>
+                  <th class="num">&gt;$50K</th>
+                  <th class="num">&gt;15x Wash</th>
+                  <th class="num">RPC Clean</th>
+                </tr>
+              </thead>
+              <tbody id="venue-matrix-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Pool Forensics Explorer -->
+      <div class="card">
+        <div class="card-header wrap-gap">
+          <div>
+            <h2 class="card-title">Live Solana Pool Forensics &amp; Onchain Authority Inspector</h2>
+            <p class="card-subtitle">
+              Every pool combines CoinGecko / GeckoTerminal liquidity &amp; wallet-turnover telemetry with live Solana Mainnet RPC <code>getMultipleAccounts</code> mint/freeze checks.
+            </p>
+          </div>
+          <div class="filter-bar">
+            <input
+              id="pool-search"
+              type="search"
+              class="input-control"
+              placeholder="Search token, pair, mint, or pool…"
+              aria-label="Search pools"
+            />
+            <select id="pool-dex-filter" class="select-control" aria-label="Filter by DEX">
+              <option value="all">All DEX Venues</option>
+            </select>
+            <select id="pool-verdict-filter" class="select-control" aria-label="Filter by Forensic Verdict">
+              <option value="all">All Verdicts</option>
+              <option value="survivors">Clean Survivors (&gt;$50K)</option>
+              <option value="wash">Wash Anomalies (&gt;15x Vol/Liq)</option>
+              <option value="authority">Active Mint/Freeze Risk</option>
+              <option value="fragile">Fragile FDV (&gt;50x FDV/Liq)</option>
+              <option value="token2022">Token-2022 Mints Only</option>
+            </select>
+            <select id="pool-sort" class="select-control" aria-label="Sort pools">
+              <option value="volume_desc">Sort: 24h Volume ↓</option>
+              <option value="reserve_desc">Sort: Pool Reserve ↓</option>
+              <option value="wash_desc">Sort: Wash Ratio (Vol/Liq) ↓</option>
+              <option value="score_desc">Sort: Forensic Score ↓</option>
+              <option value="fdv_liq_desc">Sort: FDV/Liq Fragility ↓</option>
+              <option value="chg24_desc">Sort: 24h Price Δ ↓</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Pool / Token</th>
+                <th>Venue &amp; Program</th>
+                <th class="num">Price / 24h Δ</th>
+                <th class="num">Reserve Depth</th>
+                <th class="num">24h Vol &amp; Turnover</th>
+                <th class="num">FDV / Liq</th>
+                <th>Solana RPC Authority</th>
+                <th>Forensic Verdict</th>
+                <th>Verify &amp; Embed</th>
+              </tr>
+            </thead>
+            <tbody id="pool-forensics-tbody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="pool-count-caption">Showing 0 pools</span>
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" class="inline-attr">
+            Data by CoinGecko API ↗
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SOLANA NARRATIVE ROTATION -->
+    <section id="panel-narratives" role="tabpanel" class="tab-panel hidden">
+      <div class="panel-grid-narratives">
+        <div class="card chart-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Solana Narrative Rotation Quadrant (Momentum vs. Turnover Velocity)</h2>
+              <p class="card-subtitle">
+                X-axis tracks 24h Market-Cap Momentum (%); Y-axis tracks 24h Volume / Market-Cap Velocity (%). Bubble area scales with sector market cap.
+              </p>
+            </div>
+            <div class="card-toolbar">
+              <button type="button" class="btn btn-ghost btn-sm" data-export-svg="svg-narratives" data-filename="solana-narrative-quadrant">
+                Download SVG
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" data-export-png="svg-narratives" data-filename="solana-narrative-quadrant">
+                Download PNG
+              </button>
+            </div>
+          </div>
+          <div id="narrative-chart-wrap" class="svg-stage"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Sector Capital Share &amp; Regime Readout</h2>
+              <p class="card-subtitle">Live category aggregates sourced via CoinGecko <code>/coins/categories</code>.</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Narrative</th>
+                  <th class="num">Market Cap</th>
+                  <th class="num">Share</th>
+                  <th class="num">24h Δ</th>
+                  <th class="num">Velocity</th>
+                  <th>Regime</th>
+                </tr>
+              </thead>
+              <tbody id="narrative-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="dual-cards">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Top Solana Ecosystem 24h Gainers (Ex-Stablecoins)</h2>
+              <p class="card-subtitle">Live movers from CoinGecko <code>category=solana-ecosystem</code>.</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th class="num">Price</th>
+                  <th class="num">24h Δ</th>
+                  <th class="num">Market Cap</th>
+                  <th class="num">24h Vol</th>
+                </tr>
+              </thead>
+              <tbody id="movers-gainers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Highest Volume / MCap Velocity Leaders</h2>
+              <p class="card-subtitle">Where daily spot volume is rotating fastest relative to valuation.</p>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table compact-table">
+              <thead>
+                <tr>
+                  <th>Asset</th>
+                  <th class="num">Vol / MCap</th>
+                  <th class="num">24h Vol</th>
+                  <th class="num">Market Cap</th>
+                  <th class="num">24h Δ</th>
+                </tr>
+              </thead>
+              <tbody id="movers-turnover-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: WRITER EMBED STUDIO -->
+    <section id="panel-embed" role="tabpanel" class="tab-panel hidden">
+      <div class="embed-studio-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">1-Click Writer &amp; Research Embed Builder</h2>
+              <p class="card-subtitle">
+                Generate frameless, attribution-compliant <code>&lt;iframe&gt;</code> cards or Retina PNG/SVG charts for Substack, Mirror, Ghost, Paragraph, and Notion.
+              </p>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <label class="field-label" for="embed-type-select">1. Select Embed Widget</label>
+            <select id="embed-type-select" class="select-control full-width">
+              <option value="survival">Launchpad Liquidity Survival &amp; Wash Matrix (?embed=survival)</option>
+              <option value="narratives">Solana Narrative Rotation Quadrant (?embed=narratives)</option>
+              <option value="pool">Single-Pool Onchain Forensic Scorecard (?embed=pool&amp;addr=…)</option>
+            </select>
+
+            <div id="embed-pool-picker-wrap" class="hidden">
+              <label class="field-label" for="embed-pool-select">Select Target Solana Pool</label>
+              <select id="embed-pool-select" class="select-control full-width"></select>
+            </div>
+
+            <label class="field-label" for="embed-url-output">2. Direct Frameless Embed URL</label>
+            <div class="copy-row">
+              <input id="embed-url-output" type="text" readonly class="input-control mono-input" />
+              <button id="btn-copy-embed-url" type="button" class="btn btn-secondary">Copy URL</button>
+              <a id="btn-open-embed-tab" href="./?embed=survival" target="_blank" rel="noopener noreferrer" class="btn btn-ghost">
+                Open ↗
+              </a>
+            </div>
+
+            <label class="field-label" for="embed-iframe-output">3. Copy Ready-to-Paste <code>&lt;iframe&gt;</code> Snippet</label>
+            <textarea id="embed-iframe-output" rows="4" readonly class="textarea-control mono-input"></textarea>
+            <div class="action-row">
+              <button id="btn-copy-iframe" type="button" class="btn btn-primary">Copy &lt;iframe&gt; Code</button>
+              <button id="btn-embed-dl-svg" type="button" class="btn btn-secondary">Export Active Chart SVG</button>
+              <button id="btn-embed-dl-png" type="button" class="btn btn-secondary">Export 2x Retina PNG</button>
+            </div>
+
+            <div class="embed-note">
+              Every embeddable card renders cleanly without navigation chrome and automatically preserves clickable
+              <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data by CoinGecko API</a>
+              attribution plus Solscan / GeckoTerminal verification links.
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Live Frameless Card Preview</h2>
+              <p class="card-subtitle">Exact rendering as seen inside an external Substack / Mirror / Ghost article.</p>
+            </div>
+          </div>
+          <div id="embed-live-preview" class="embed-preview-stage"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SHAREABLE DATA STORY -->
+    <section id="panel-story" role="tabpanel" class="tab-panel hidden">
+      <div class="story-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Auto-Generated 5-Post X Thread</h2>
+              <p class="card-subtitle">Deterministic numbers &amp; pool links synthesized directly from the verified snapshot.</p>
+            </div>
+            <button id="btn-copy-thread" type="button" class="btn btn-primary btn-sm">Copy Full Thread</button>
+          </div>
+          <div id="x-thread-list" class="thread-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Telegram Research Channel Digest</h2>
+              <p class="card-subtitle">Ready-to-post Markdown digest for crypto research &amp; alpha channels.</p>
+            </div>
+            <button id="btn-copy-tg" type="button" class="btn btn-secondary btn-sm">Copy TG Digest</button>
+          </div>
+          <pre id="tg-digest-box" class="story-pre"></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Executive Markdown Research Brief (<code>docs/data/daily-story.md</code>)</h2>
+            <p class="card-subtitle">Publishable newsletter / Mirror / Substack markdown with tables &amp; onchain citations.</p>
+          </div>
+          <div class="card-toolbar">
+            <button id="btn-copy-md" type="button" class="btn btn-primary btn-sm">Copy Markdown</button>
+            <button id="btn-download-md" type="button" class="btn btn-ghost btn-sm">Download .md</button>
+          </div>
+        </div>
+        <pre id="md-brief-box" class="story-pre story-pre-tall"></pre>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      <div class="footer-left">
+        <strong>Solana Long-Tail Observatory</strong> · Open-Source Onchain Analytics &amp; Media Terminal ·
+        <a href="./data/snapshot.json" target="_blank" rel="noopener noreferrer">Raw Snapshot JSON ↗</a> ·
+        <a href="./data/daily-story.md" target="_blank" rel="noopener noreferrer">Daily Story MD ↗</a>
+      </div>
+      <div class="footer-right">
+        <span>Onchain Authority Audits via Solana Mainnet RPC (<code>getMultipleAccounts</code>)</span>
+        <span class="sep">·</span>
+        <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer" class="footer-cg-link">
+          Data by CoinGecko API ↗
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
