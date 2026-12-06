@@ -37,8 +37,10 @@ jobs:
           COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
           COINGECKO_DEMO_API_KEY: ${{ secrets.COINGECKO_DEMO_API_KEY }}
           SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
-          MIN_POOLS_THRESHOLD: ${{ inputs.min_pools || '40' }}
+          RAW_MIN_POOLS: ${{ inputs.min_pools || '40' }}
         run: |
+          MIN_POOLS_THRESHOLD="$(node -e "const n=Number(process.env.RAW_MIN_POOLS);console.log(Number.isFinite(n)&&n>=40?Math.floor(n):40);")"
+          export MIN_POOLS_THRESHOLD
           if node scripts/collect.mjs; then
             echo "collected=true" >> "$GITHUB_OUTPUT"
           else
@@ -61,8 +63,9 @@ jobs:
           if git diff --staged --quiet; then
             echo "No snapshot changes to commit."
           else
-            STAMP="$(node -e "const fs=require('fs');const s=JSON.parse(fs.readFileSync('docs/data/snapshot.json','utf8'));console.log(s.generatedAt.slice(0,16).replace('T',' ')+' UTC ('+s.summary.totalPools+' pools)');")"
+            STAMP="$(node -e "const fs=require('fs');const s=JSON.parse(fs.readFileSync('docs/data/snapshot.json','utf8'));const ts=typeof s.generatedAt==='string'?s.generatedAt.slice(0,16).replace('T',' '):'unknown';console.log(ts+' UTC ('+((s.summary&&s.summary.totalPools)||0)+' pools)');")"
             git commit -m "chore(data): daily live snapshot refresh ${STAMP}"
+            git pull --rebase origin main
             git push origin HEAD:main
-            gh api -X POST "repos/${{ github.repository }}/pages/builds" || true
+            gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "::warning::Pages build trigger returned non-zero; push hook will deploy."
           fi
