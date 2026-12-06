@@ -108,6 +108,18 @@ function authorityBadgeHtml(pool) {
   return `<span class="badge badge-coral" title="Issuer retains unilateral authority on Solana Mainnet">${escapeHtml(risks.join(' · '))}</span>`;
 }
 
+function compactDexGroup(group = '') {
+  const map = {
+    'Concentrated Liquidity': 'Conc. LP',
+    'Dynamic Liquidity': 'Dynamic LP',
+    'Launchpad AMM': 'Launchpad',
+    'Bonding Curve': 'Bonding Curve',
+    'Standard AMM': 'Standard AMM',
+  };
+  const label = map[group] || String(group || 'DEX');
+  return label.length > 14 ? `${label.slice(0, 13)}…` : label;
+}
+
 /**
  * Pure SVG Chart 1: Launchpad & DEX Cohort Survival vs Wash Matrix
  */
@@ -119,8 +131,8 @@ export function buildSurvivalSvg(survivalMatrix = [], generatedAt = '', svgId = 
   const bottomPad = 42;
   const height = Math.max(280, topPad + cohorts.length * rowHeight + bottomPad);
 
-  const barLeft = 165;
-  const barMaxW = 445;
+  const barLeft = 202;
+  const barMaxW = 388;
 
   const gridTicks = [0, 25, 50, 75, 100];
   const gridLines = gridTicks
@@ -140,12 +152,13 @@ export function buildSurvivalSvg(survivalMatrix = [], generatedAt = '', svgId = 
       const w10 = Math.max(2, (Math.min(100, row.tier10kPct || 0) / 100) * barMaxW);
       const wWash = Math.max(2, (Math.min(100, row.washAnomalyPct || 0) / 100) * barMaxW);
       const hygieneTxt = row.fullHygienePct !== null ? `${row.fullHygienePct.toFixed(0)}%` : 'Majors';
+      const groupTag = compactDexGroup(row.dexGroup);
 
       return `
         <g transform="translate(0, ${y})">
           <rect x="14" y="0" width="${width - 28}" height="${rowHeight - 6}" rx="6" fill="${idx % 2 === 0 ? '#0c1526' : '#09111f'}" />
           <text x="24" y="19" fill="#ecf2ff" font-size="12.5" font-weight="700" font-family="Inter, system-ui, sans-serif">${escapeHtml(row.dexLabel)}</text>
-          <text x="24" y="35" fill="#677d9f" font-size="10.5" font-family="monospace">${row.poolCount} pools · ${escapeHtml(row.dexGroup)}</text>
+          <text x="24" y="35" fill="#677d9f" font-size="10" font-family="monospace">${row.poolCount} pools · ${escapeHtml(groupTag)}</text>
 
           <!-- >$10K Survival background bar -->
           <rect x="${barLeft}" y="7" width="${w10}" height="9" rx="3" fill="#38bdf8" fill-opacity="0.42" />
@@ -158,11 +171,11 @@ export function buildSurvivalSvg(survivalMatrix = [], generatedAt = '', svgId = 
           <text x="${barLeft + wWash + 6}" y="32" fill="#fb7185" font-size="10.5" font-family="monospace">${row.washAnomalyPct}% &gt;15x wash</text>
 
           <!-- Right forensic metrics -->
-          <text x="735" y="18" fill="#ecf2ff" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="end">${escapeHtml(fmtUsd(row.medianLiquidityUsd))}</text>
-          <text x="735" y="33" fill="#677d9f" font-size="10" font-family="monospace" text-anchor="end">Median Liq</text>
+          <text x="745" y="18" fill="#ecf2ff" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="end">${escapeHtml(fmtUsd(row.medianLiquidityUsd))}</text>
+          <text x="745" y="33" fill="#677d9f" font-size="10" font-family="monospace" text-anchor="end">Median Liq</text>
 
-          <text x="836" y="18" fill="#38bdf8" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="end">${escapeHtml(hygieneTxt)}</text>
-          <text x="836" y="33" fill="#677d9f" font-size="10" font-family="monospace" text-anchor="end">RPC Clean</text>
+          <text x="838" y="18" fill="#38bdf8" font-size="11.5" font-weight="700" font-family="monospace" text-anchor="end">${escapeHtml(hygieneTxt)}</text>
+          <text x="838" y="33" fill="#677d9f" font-size="10" font-family="monospace" text-anchor="end">RPC Clean</text>
         </g>
       `;
     })
@@ -188,6 +201,20 @@ export function buildSurvivalSvg(survivalMatrix = [], generatedAt = '', svgId = 
   `;
 }
 
+function boxOverlapArea(a, b, pad = 0) {
+  const ox = Math.min(a.x1 + pad, b.x1 + pad) - Math.max(a.x0 - pad, b.x0 - pad);
+  const oy = Math.min(a.y1 + pad, b.y1 + pad) - Math.max(a.y0 - pad, b.y0 - pad);
+  return ox > 0 && oy > 0 ? ox * oy : 0;
+}
+
+function boxIntersectsCircle(box, cx, cy, r) {
+  const nearX = Math.max(box.x0, Math.min(cx, box.x1));
+  const nearY = Math.max(box.y0, Math.min(cy, box.y1));
+  const dx = nearX - cx;
+  const dy = nearY - cy;
+  return dx * dx + dy * dy < r * r;
+}
+
 /**
  * Pure SVG Chart 2: Solana Narrative Rotation Quadrant
  * Uses outlier-resistant capped/sqrt velocity projection so extreme single-sector velocity spikes never crush main quadrant readability.
@@ -210,7 +237,7 @@ export function buildNarrativeQuadrantSvg(narratives = {}, generatedAt = '', svg
   const minX = -maxAbsX;
   const maxX = maxAbsX;
 
-  // Cap plotted Y at 55% (with visual indicator if capped) so 3%-45% sectors spread cleanly
+  // Cap plotted Y at 45%+ (with visual indicator if capped) so 3%-45% sectors spread cleanly
   const yCap = Math.max(45, medianVel * 2.6);
   const mapX = (chg) => padL + ((chg - minX) / (maxX - minX)) * plotW;
   const mapY = (vel) => {
@@ -252,58 +279,141 @@ export function buildNarrativeQuadrantSvg(narratives = {}, generatedAt = '', svg
     COOLING_ROTATION: '#fb7185',
   };
 
-  // Precompute bubble positions & run deterministic vertical label anti-collision pass
-  const items = sectors.map((s, idx) => {
+  // Precompute bubble positions & run deterministic 2D anti-collision label placement
+  const rawItems = sectors.map((s) => {
     const cx = mapX(s.change24hPct);
     const cy = mapY(s.velocityPct);
     const r = 8 + Math.sqrt(s.marketCapUsd / maxMcap) * 20;
     const color = colorMap[s.quadrant] || '#38bdf8';
     const cappedTag = s.velocityPct > yCap ? ` · ${s.velocityPct.toFixed(0)}% vel` : '';
     const text = `${s.shortName} (${s.change24hPct >= 0 ? '+' : ''}${s.change24hPct.toFixed(1)}%${cappedTag})`;
-    const anchor = cx > padL + plotW - 135 ? 'end' : cx < padL + 115 ? 'start' : 'middle';
-    const rawY = idx % 2 === 0 ? cy - r - 6 : cy + r + 13;
-    const labelY = Math.max(padT + 30, Math.min(padT + plotH - 22, rawY));
-    const estW = text.length * 6.2;
-    const xLeft = anchor === 'end' ? cx - estW : anchor === 'start' ? cx : cx - estW / 2;
-    return { cx, cy, r, color, text, anchor, labelY, xLeft, estW };
+    const estW = text.length * 6.5 + 8;
+    return { cx, cy, r, color, text, estW };
   });
 
-  // Resolve overlapping label rows
-  for (let pass = 0; pass < 18; pass++) {
-    for (let i = 0; i < items.length; i++) {
-      for (let j = i + 1; j < items.length; j++) {
-        const a = items[i];
-        const b = items[j];
-        const xOverlap = a.xLeft < b.xLeft + b.estW + 8 && b.xLeft < a.xLeft + a.estW + 8;
-        const dy = b.labelY - a.labelY;
-        if (xOverlap && Math.abs(dy) < 14) {
-          const push = (14 - Math.abs(dy)) / 2 + 0.5;
-          if (dy >= 0) {
-            a.labelY = Math.max(padT + 28, a.labelY - push);
-            b.labelY = Math.min(padT + plotH - 20, b.labelY + push);
-          } else {
-            b.labelY = Math.max(padT + 28, b.labelY - push);
-            a.labelY = Math.min(padT + plotH - 20, a.labelY + push);
-          }
+  // Protected bounding boxes for quadrant corner labels
+  const cornerBoxes = [
+    { x0: padL + 4, y0: padT + 2, x1: padL + 235, y1: padT + 24 },
+    { x0: padL + plotW - 220, y0: padT + 2, x1: padL + plotW - 4, y1: padT + 24 },
+    { x0: padL + 4, y0: padT + plotH - 24, x1: padL + 205, y1: padT + plotH - 2 },
+    { x0: padL + plotW - 245, y0: padT + plotH - 24, x1: padL + plotW - 4, y1: padT + plotH - 2 },
+  ];
+
+  // Place crowded bubbles first (top-to-bottom within clusters) so neighbors fan cleanly outward
+  const order = rawItems
+    .map((it, idx) => {
+      const neighbors = rawItems.filter(
+        (o, j) => j !== idx && Math.hypot(o.cx - it.cx, o.cy - it.cy) < 95
+      ).length;
+      return { idx, neighbors, y: it.cy };
+    })
+    .sort((a, b) => b.neighbors - a.neighbors || a.y - b.y);
+
+  const placedBoxes = [];
+  const items = new Array(rawItems.length);
+
+  for (const { idx } of order) {
+    const it = rawItems[idx];
+    const r = it.r;
+    const preferRight = it.cx >= zeroX;
+    const sideDirs = preferRight ? [1, -1] : [-1, 1];
+    const candidates = [
+      { lx: it.cx, ly: it.cy - r - 9, anchor: 'middle' },
+      { lx: it.cx, ly: it.cy + r + 16, anchor: 'middle' },
+    ];
+
+    for (const dir of sideDirs) {
+      const anchor = dir > 0 ? 'start' : 'end';
+      for (const dx of [r + 10, r + 24, r + 42, r + 64]) {
+        for (const dy of [4, -12, 18, -26, 32, -40, 46]) {
+          candidates.push({ lx: it.cx + dir * dx, ly: it.cy + dy, anchor });
         }
       }
     }
+    for (const dy of [r + 28, r + 44, r + 60, -(r + 24), -(r + 40)]) {
+      candidates.push({ lx: it.cx, ly: it.cy + dy, anchor: 'middle' });
+      candidates.push({ lx: it.cx + 16, ly: it.cy + dy, anchor: 'start' });
+      candidates.push({ lx: it.cx - 16, ly: it.cy + dy, anchor: 'end' });
+    }
+
+    let best = null;
+    let bestScore = Infinity;
+
+    for (const c of candidates) {
+      const x0 = c.anchor === 'start' ? c.lx : c.anchor === 'end' ? c.lx - it.estW : c.lx - it.estW / 2;
+      const x1 = x0 + it.estW;
+      const y0 = c.ly - 11;
+      const y1 = c.ly + 4;
+      const box = { x0, y0, x1, y1 };
+
+      let score = 0;
+      if (x0 < padL + 6 || x1 > padL + plotW - 6 || y0 < padT + 6 || y1 > padT + plotH - 6) {
+        score += 50000;
+      }
+      for (const cb of cornerBoxes) {
+        if (boxOverlapArea(box, cb, 2) > 0) score += 8000;
+      }
+      for (const pb of placedBoxes) {
+        const ov = boxOverlapArea(box, pb, 4);
+        if (ov > 0) score += 12000 + ov * 10;
+      }
+      for (const other of rawItems) {
+        if (boxIntersectsCircle(box, other.cx, other.cy, other.r + 5)) {
+          score += 4000;
+        }
+      }
+      const boxCenterX = (x0 + x1) / 2;
+      if (preferRight && boxCenterX < zeroX) score += 90;
+      if (!preferRight && boxCenterX > zeroX) score += 90;
+
+      score += Math.hypot(c.lx - it.cx, c.ly - it.cy) * 1.1;
+
+      if (score < bestScore) {
+        bestScore = score;
+        best = { ...it, lx: c.lx, ly: c.ly, anchor: c.anchor, box };
+      }
+    }
+
+    placedBoxes.push(best.box);
+    items[idx] = best;
   }
 
-  const bubbles = items
+  const bubbleCircles = items
     .map(
       (it) => `
         <g>
-          <line x1="${it.cx.toFixed(1)}" y1="${it.cy.toFixed(1)}" x2="${it.cx.toFixed(1)}" y2="${it.labelY.toFixed(1)}" stroke="${it.color}" stroke-opacity="0.35" stroke-width="1" />
           <circle cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="${it.r.toFixed(1)}" fill="${it.color}" fill-opacity="0.24" stroke="${it.color}" stroke-width="2" />
           <circle cx="${it.cx.toFixed(1)}" cy="${it.cy.toFixed(1)}" r="3" fill="${it.color}" />
-          <text x="${it.cx.toFixed(1)}" y="${it.labelY.toFixed(1)}" fill="#ecf2ff" font-size="10.8" font-weight="600" font-family="Inter, system-ui, sans-serif" text-anchor="${it.anchor}">
-            ${escapeHtml(it.text)}
-          </text>
         </g>
       `
     )
     .join('');
+
+  const bubbleLabels = items
+    .map((it) => {
+      const targetX = it.anchor === 'start' ? it.lx - 4 : it.anchor === 'end' ? it.lx + 4 : it.lx;
+      const targetY = it.ly - 3.5;
+      const dx = targetX - it.cx;
+      const dy = targetY - it.cy;
+      const dist = Math.hypot(dx, dy);
+      const needsLeader = dist > it.r + 10;
+      const startX = dist > 0 ? it.cx + (dx / dist) * (it.r + 1.5) : it.cx;
+      const startY = dist > 0 ? it.cy + (dy / dist) * (it.r + 1.5) : it.cy;
+      const leader = needsLeader
+        ? `<line x1="${startX.toFixed(1)}" y1="${startY.toFixed(1)}" x2="${targetX.toFixed(1)}" y2="${targetY.toFixed(1)}" stroke="${it.color}" stroke-opacity="0.48" stroke-width="1" />`
+        : '';
+      return `
+        <g>
+          ${leader}
+          <text x="${it.lx.toFixed(1)}" y="${it.ly.toFixed(1)}" fill="#ecf2ff" font-size="10.8" font-weight="600" font-family="Inter, system-ui, sans-serif" text-anchor="${it.anchor}" paint-order="stroke" stroke="#080e1a" stroke-width="3.5" stroke-linejoin="round">
+            ${escapeHtml(it.text)}
+          </text>
+        </g>
+      `;
+    })
+    .join('');
+
+  const bubbles = `${bubbleCircles}${bubbleLabels}`;
 
   return `
     <svg id="${escapeHtml(svgId)}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Solana Narrative Rotation Quadrant">

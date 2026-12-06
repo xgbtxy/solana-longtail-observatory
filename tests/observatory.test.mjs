@@ -330,4 +330,37 @@ describe('Solana Long-Tail Observatory — Story Determinism, SVG Charts, Embeds
     assert.equal(recomputed.washAnomalyCount, snap.summary.washAnomalyCount);
     assert.ok(THRESHOLDS.WASH_VOLUME_RATIO === 15);
   });
+
+  it('18. SVG chart layouts prevent survival left-label overlap and render non-overlapping narrative labels', () => {
+    const snap = JSON.parse(readFileSync(snapshotPath, 'utf8'));
+    const svgSurvival = buildSurvivalSvg(snap.survivalMatrix, snap.generatedAt);
+    const barMatches = [...svgSurvival.matchAll(/<rect x="(\d+)" y="7" width="/g)];
+    assert.ok(barMatches.length >= 4, 'Expected survival bars in SVG');
+    for (const m of barMatches) {
+      assert.ok(Number(m[1]) >= 200, `Expected barLeft >= 200 for label clearance, got ${m[1]}`);
+    }
+    assert.doesNotMatch(svgSurvival, /Concentrated Liquidity/, 'Long group label should be compacted in SVG');
+    assert.match(svgSurvival, /Conc\. LP/);
+    assert.match(svgSurvival, /Dynamic LP/);
+
+    const svgNarratives = buildNarrativeQuadrantSvg(snap.narratives, snap.generatedAt);
+    const labelMatches = [...svgNarratives.matchAll(/<text x="([\d.]+)" y="([\d.]+)" fill="#ecf2ff"[^>]*text-anchor="(start|middle|end)"[^>]*paint-order="stroke"[^>]*>\s*([^<]+?)\s*<\/text>/g)];
+    assert.equal(labelMatches.length, snap.narratives.sectors.length, 'Expected one label per narrative sector');
+    const boxes = labelMatches.map((m) => {
+      const lx = Number(m[1]);
+      const ly = Number(m[2]);
+      const anchor = m[3];
+      const text = m[4].trim();
+      const w = text.length * 6.0;
+      const x0 = anchor === 'start' ? lx : anchor === 'end' ? lx - w : lx - w / 2;
+      return { text, x0, x1: x0 + w, y0: ly - 10, y1: ly + 3 };
+    });
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const ox = Math.min(boxes[i].x1, boxes[j].x1) - Math.max(boxes[i].x0, boxes[j].x0);
+        const oy = Math.min(boxes[i].y1, boxes[j].y1) - Math.max(boxes[i].y0, boxes[j].y0);
+        assert.ok(!(ox > 0 && oy > 0), `Narrative labels overlap: "${boxes[i].text}" vs "${boxes[j].text}"`);
+      }
+    }
+  });
 });
