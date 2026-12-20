@@ -1,18 +1,18 @@
 # Solana Long-Tail Observatory — Daily Forensic & Narrative Brief
 
-> **Snapshot Timestamp (UTC):** `2026-12-18T11:51:33.253Z`  
-> **Coverage:** **159** live Solana pools ($89.26M reserve depth · $284.64M 24h volume) · **127** SPL/Token-2022 mints audited on Solana Mainnet RPC · **10** CoinGecko narrative sectors · **SOL Benchmark:** $55.28 (-3.0% 24h)  
+> **Snapshot Timestamp (UTC):** `2026-12-20T11:29:21.662Z`  
+> **Coverage:** **154** live Solana pools ($88.90M reserve depth · $215.39M 24h volume) · **119** SPL/Token-2022 mints audited on Solana Mainnet RPC · **10** CoinGecko narrative sectors · **SOL Benchmark:** $59.82 (-0.4% 24h)  
 > **Attribution:** [Data by CoinGecko API](https://www.coingecko.com/en/api) · Interactive Live Terminal: [Solana Long-Tail Observatory](https://xgbtxy.github.io/solana-longtail-observatory/)
 
 ---
 
 ## 1. Executive Thesis — What the Numbers Actually Mean
 
-Only **44.0%** of active Solana pools hold >$50K in real exit liquidity (Orca Whirlpool leads at 85.0%), while **35.8%** exhibit >15x wash-volume churn (PumpSwap peaks at 57.9%).
+Only **41.6%** of active Solana pools hold >$50K in real exit liquidity (Orca Whirlpool leads at 71.4%), while **31.2%** exhibit >15x wash-volume churn (PumpSwap peaks at 60.6%).
 
-- **Liquidity Reality vs Headline Volume:** Across **159** sampled trending, new, and DEX-leading Solana pools, median pool reserve sits at **$26.6K**. Traders sizing >$2,500 orders face >5% price impact on **56.0%** of tracked pools despite **$284.64M** in headline 24h volume.
-- **Onchain SPL & Token-2022 Hygiene:** Direct `getMultipleAccounts` RPC inspection across **127** long-tail base mints shows **84.3%** (107 tokens) have revoked **both** Mint and Freeze authorities (**78.0%** deployed via Solana Token-2022), leaving **20** active pools exposed to unilateral supply inflation or account freezing.
-- **Narrative Capital Rotation:** **LST Governance** leads 24h momentum at **+31.5%** (203.9% Vol/MCap velocity), opening a **34.0%** dispersion spread over **DEX & AMM Venues** (**-2.5%**).
+- **Liquidity Reality vs Headline Volume:** Across **154** sampled trending, new, and DEX-leading Solana pools, median pool reserve sits at **$19.4K**. Traders sizing >$2,500 orders face >5% price impact on **58.4%** of tracked pools despite **$215.39M** in headline 24h volume.
+- **Onchain SPL & Token-2022 Hygiene:** Direct `getMultipleAccounts` RPC inspection across **119** long-tail base mints shows **85.7%** (102 tokens) have revoked **both** Mint and Freeze authorities (**75.6%** deployed via Solana Token-2022), leaving **17** active pools exposed to unilateral supply inflation or account freezing.
+- **Narrative Capital Rotation:** **AI Agents** leads 24h momentum at **+2.3%** (8.4% Vol/MCap velocity), opening a **9.4%** dispersion spread over **Pump.fun Ecosystem** (**-7.1%**).
 
 ---
 
@@ -20,53 +20,54 @@ Only **44.0%** of active Solana pools hold >$50K in real exit liquidity (Orca Wh
 
 | Venue / Launchpad | Pools | Median Reserve | >$10K Survival | >$50K Survival | >15x Wash Anomaly | Onchain Hygiene (Mint+Freeze Revoked) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **PumpSwap** | 38 | $13.5K | 60.5% | 39.5% | 57.9% (22) | 100.0% |
-| **Pump.fun** | 37 | $1.4K | 2.7% | 0.0% | 37.8% (14) | 100.0% |
-| **Raydium AMM** | 22 | $69.1K | 86.4% | 59.1% | 22.7% (5) | 100.0% |
-| **Meteora DLMM** | 21 | $91.2K | 90.5% | 71.4% | 28.6% (6) | 23.1% |
-| **Orca Whirlpool** | 20 | $220.9K | 100.0% | 85.0% | 5.0% (1) | 44.4% |
-| **Raydium CLMM** | 20 | $130.5K | 70.0% | 50.0% | 45.0% (9) | 44.4% |
-| **Meteora DAMM v2** | 1 | $0.0800 | 0.0% | 0.0% | 0.0% (0) | 100.0% |
+| **Pump.fun** | 38 | $1.3K | 0.0% | 0.0% | 34.2% (13) | 100.0% |
+| **PumpSwap** | 33 | $32.5K | 63.6% | 42.4% | 60.6% (20) | 100.0% |
+| **Orca Whirlpool** | 21 | $278.6K | 90.5% | 71.4% | 4.8% (1) | 66.7% |
+| **Raydium CLMM** | 20 | $133.8K | 60.0% | 50.0% | 30.0% (6) | 28.6% |
+| **Raydium AMM** | 20 | $55.2K | 80.0% | 55.0% | 25.0% (5) | 88.9% |
+| **Meteora DLMM** | 20 | $85.7K | 80.0% | 70.0% | 10.0% (2) | 41.7% |
+| **Meteora DBC** | 1 | $16.8K | 100.0% | 0.0% | 0.0% (0) | 100.0% |
+| **Meteora DAMM v2** | 1 | $0.720 | 0.0% | 0.0% | 100.0% (1) | 100.0% |
 
 ---
 
 ## 3. Pool-Level Forensics: Survivors vs Wash Loops & Authority Risks
 
 ### High-Conviction Organic Survivors (>$50K Depth · Revoked Authorities · <15x Turnover)
-- **BOME / SOL** (Raydium AMM) — Reserve **$8.07M**, 24h Vol **$651.7K** (0.08x turnover), Forensic Score **100/100**, Mint/Freeze **Revoked** ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/DSUvc5qf5LJHHV5e2tD184ixotSnCnwj7i4jJa4Xsrmt) · [Solscan Mint](https://solscan.io/token/ukHH6c7mMyiWCf1b9pnWe25TSpkDDt3H5pQZgZ74J82))
-- **ZEREBRO / SOL** (Raydium AMM) — Reserve **$2.04M**, 24h Vol **$552.7K** (0.27x turnover), Forensic Score **100/100**, Mint/Freeze **Revoked** ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/3sjNoCnkkhWPVXYGDtem8rCciHSGc9jSFZuUAzKbvRVp) · [Solscan Mint](https://solscan.io/token/8x5VqbHA8D7NkD52uNuS5nnt3PwA8pLD34ymskeSo2Wn))
-- **jellyjelly / SOL** (Raydium AMM) — Reserve **$4.13M**, 24h Vol **$3.74M** (0.9x turnover), Forensic Score **95/100**, Mint/Freeze **Revoked** ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/3bC2e2RxcfvF9oP22LvbaNsVwoS2T98q6ErCRoayQYdq) · [Solscan Mint](https://solscan.io/token/FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump))
+- **jellyjelly / SOL** (Raydium AMM) — Reserve **$2.66M**, 24h Vol **$11.95M** (4.49x turnover), Forensic Score **100/100**, Mint/Freeze **Revoked** ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/3bC2e2RxcfvF9oP22LvbaNsVwoS2T98q6ErCRoayQYdq) · [Solscan Mint](https://solscan.io/token/FeR8VBqNRSUD5NtXAj2n3j1dAHkZHfyDktKuLXD4pump))
+- **Pnut / SOL** (Raydium AMM) — Reserve **$976.2K**, 24h Vol **$790.6K** (0.81x turnover), Forensic Score **100/100**, Mint/Freeze **Revoked** ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/4AZRPNEfCJ7iw28rJu5aUyeQhYcvdcNm8cswyL51AY9i) · [Solscan Mint](https://solscan.io/token/2qEHjDLDLbuBgRYvsxhc5D6uDWAivNFZGan56P1tpump))
+- **USELESS / SOL** (Raydium AMM) — Reserve **$2.83M**, 24h Vol **$2.07M** (0.73x turnover), Forensic Score **95/100**, Mint/Freeze **Revoked** ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/Q2sPHPdUWFMg7M7wwrQKLrn619cAucfRsmhVJffodSp) · [Solscan Mint](https://solscan.io/token/Dz9mQ9NzkBcCsuGPFJ3r1bS4wgqKMHBPiVuniW8Mbonk))
 
 ### Wash-Volume Anomaly Watchlist (24h Volume / Reserve > 15x)
-- **Gem / SOL** (PumpSwap) — **811.44x Vol/Reserve** ($1.18M 24h volume on $1.5K liquidity, 4.48 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/8QKrvxp4t9auW3gH6jJBcsajCSsvgcNgeaVNAtEJu3bi) · [Pool](https://solscan.io/account/8QKrvxp4t9auW3gH6jJBcsajCSsvgcNgeaVNAtEJu3bi))
-- **Claude / SOL** (PumpSwap) — **795.41x Vol/Reserve** ($1.36M 24h volume on $1.7K liquidity, 4.99 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/BcB5pjfesiXgtPzPZmeRafeHxkBBgXwaiNPzJcmKVr77) · [Pool](https://solscan.io/account/BcB5pjfesiXgtPzPZmeRafeHxkBBgXwaiNPzJcmKVr77))
-- **XMAS / SOL** (PumpSwap) — **651.26x Vol/Reserve** ($963.7K 24h volume on $1.5K liquidity, 8.75 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/4fgZnCbYArdSiYggErqUacyREYeFhMXn1DEva38rGbRP) · [Pool](https://solscan.io/account/4fgZnCbYArdSiYggErqUacyREYeFhMXn1DEva38rGbRP))
-- **GEN / SOL** (PumpSwap) — **Post-Volume LP Drain** ($19.64M 24h volume, remaining reserve **$0**, 32.19 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/9razy4kqj8AYAmU8p1w1REg1xerio5Lz12Ld6rz83oqe) · [Pool](https://solscan.io/account/9razy4kqj8AYAmU8p1w1REg1xerio5Lz12Ld6rz83oqe))
-- **XPAY / SOL** (PumpSwap) — **Post-Volume LP Drain** ($4.71M 24h volume, remaining reserve **$0.0100**, 251.21 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/37mztgkhN8MnR3hjXYuVLaXQht6AxrnpMgRkHZiNcTQY) · [Pool](https://solscan.io/account/37mztgkhN8MnR3hjXYuVLaXQht6AxrnpMgRkHZiNcTQY))
+- **DECLAUDE / SOL** (PumpSwap) — **829.33x Vol/Reserve** ($1.38M 24h volume on $1.7K liquidity, 8.36 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/BgipFw4n815GdYPQr8RcRTAVS9TNAJcdN6PAqAQBvgDw) · [Pool](https://solscan.io/account/BgipFw4n815GdYPQr8RcRTAVS9TNAJcdN6PAqAQBvgDw))
+- **Claudn't / SOL** (PumpSwap) — **711.60x Vol/Reserve** ($957.4K 24h volume on $1.3K liquidity, 5.41 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/55F4usdxC8zzqiBhchUQHn1QParD6xToA6DaC8gjJ1z5) · [Pool](https://solscan.io/account/55F4usdxC8zzqiBhchUQHn1QParD6xToA6DaC8gjJ1z5))
+- **SANTABALLS / SOL** (PumpSwap) — **659.60x Vol/Reserve** ($917.8K 24h volume on $1.4K liquidity, 13.54 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/Dr1mJLGqasC82NzNiqtTikFPGiJEh4zLmquitie9qj6G) · [Pool](https://solscan.io/account/Dr1mJLGqasC82NzNiqtTikFPGiJEh4zLmquitie9qj6G))
+- **GEMINI HEL / SOL** (PumpSwap) — **Post-Volume LP Drain** ($25.58M 24h volume, remaining reserve **$0**, 32.81 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/BupsQ5CbmVL5RkSQBe2RbmrKn9U3KzuyKNoHU3fkWd1W) · [Pool](https://solscan.io/account/BupsQ5CbmVL5RkSQBe2RbmrKn9U3KzuyKNoHU3fkWd1W))
+- **TENEO / SOL** (PumpSwap) — **Post-Volume LP Drain** ($4.44M 24h volume, remaining reserve **$0.0100**, 238.53 txns/wallet) ([GeckoTerminal](https://www.geckoterminal.com/solana/pools/8NbytZ8XmmYrTmf4PVp9CBBS7SJtAcCuTMsZswqTyonh) · [Pool](https://solscan.io/account/8NbytZ8XmmYrTmf4PVp9CBBS7SJtAcCuTMsZswqTyonh))
 
 ### Onchain Mint / Freeze Authority Alerts (Live Solana Mainnet RPC)
-- **SKHY / USDC** (Meteora DLMM) — **Mint Authority ACTIVE + Freeze Authority ACTIVE** on `SKHY...9EQ3`, 24h Vol **$12.57M** ([Solscan Mint](https://solscan.io/token/SKHYhSjuRWHgikq8eRKbtBbpABgJSkd7ytQV14i9EQ3) · [GeckoTerminal](https://www.geckoterminal.com/solana/pools/DPAU7wDyMXDgNAfzQYMfyNqmTjzcoRsSPA2LeGH71hgi))
-- **ANT / USDC** (Meteora DLMM) — **Mint Authority ACTIVE + Freeze Authority ACTIVE** on `ANTB...AyNe`, 24h Vol **$5.59M** ([Solscan Mint](https://solscan.io/token/ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe) · [GeckoTerminal](https://www.geckoterminal.com/solana/pools/FJs4LN9SpSUW5gdePMbBitncsLfh7ZvE7r4XaVUQ7LXt))
-- **MU / USDC** (Meteora DLMM) — **Mint Authority ACTIVE + Freeze Authority ACTIVE** on `MUxE...Gay1`, 24h Vol **$5.03M** ([Solscan Mint](https://solscan.io/token/MUxEsUKSMACyw5fZf68wxf5FLnZVhtU9CwH8uNNGay1) · [GeckoTerminal](https://www.geckoterminal.com/solana/pools/13MEx6gjRadJNUdmToaGSzgeWHLH7FzScUQS9Mc5nYF5))
+- **ANT / USDC** (Meteora DLMM) — **Mint Authority ACTIVE + Freeze Authority ACTIVE** on `ANTB...AyNe`, 24h Vol **$1.84M** ([Solscan Mint](https://solscan.io/token/ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe) · [GeckoTerminal](https://www.geckoterminal.com/solana/pools/FJs4LN9SpSUW5gdePMbBitncsLfh7ZvE7r4XaVUQ7LXt))
+- **HYPE / SOL** (Meteora DLMM) — **Mint Authority ACTIVE** on `98sM...Mh5g`, 24h Vol **$1.78M** ([Solscan Mint](https://solscan.io/token/98sMhvDwXj1RQi5c5Mndm3vPe9cBqPrbLaufMXFNMh5g) · [GeckoTerminal](https://www.geckoterminal.com/solana/pools/6oQ9wVex4mKZti2GsGCfD8FWTMMC9PLQkztRU5cd6MK8))
+- **SPCX / USDC** (Raydium CLMM) — **Mint Authority ACTIVE + Freeze Authority ACTIVE** on `SPCX...imGb`, 24h Vol **$642.4K** ([Solscan Mint](https://solscan.io/token/SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb) · [GeckoTerminal](https://www.geckoterminal.com/solana/pools/FjuBy7jjf9DXj9d3R7cHpvcnoFW2iQxf7F7P3vqx4Jza))
 
 ---
 
 ## 4. Solana Narrative Rotation Quadrant
 
-**Breakout Inflow Leaders (Positive 24h Momentum + Above-Median Turnover):** **LST Governance** (+31.5%, 203.9% velocity), **Liquid Staking (LST)** (+1.6%, 21.7% velocity), **AI Agent Launchpads** (+0.9%, 16.0% velocity).
+**Regime Note:** Zero tracked narratives simultaneously cleared positive 24h momentum and above-median velocity — signaling defensive consolidation rather than broad breakout chasing.
 
 | Narrative Sector | Market Cap | 24h Momentum | 24h Volume | Vol/MCap Velocity | Rotation Regime |
 | :--- | :---: | :---: | :---: | :---: | :--- |
-| **[LST Governance](https://www.coingecko.com/en/categories/liquid-staking-tokens)** | $52.79M | +31.5% | $107.61M | 203.9% | Breakout Inflow |
-| **[Liquid Staking (LST)](https://www.coingecko.com/en/categories/liquid-staking)** | $872.92M | +1.6% | $189.35M | 21.7% | Breakout Inflow |
-| **[AI Agents](https://www.coingecko.com/en/categories/ai-agents)** | $2.54B | +0.9% | $209.85M | 8.3% | Steady Accumulation |
-| **[AI Agent Launchpads](https://www.coingecko.com/en/categories/ai-agent-launchpad)** | $613.60M | +0.9% | $98.32M | 16.0% | Breakout Inflow |
-| **[DePIN](https://www.coingecko.com/en/categories/depin)** | $6.46B | -0.5% | $398.25M | 6.2% | Cooling Laggard |
-| **[Solana Meme](https://www.coingecko.com/en/categories/solana-meme-coins)** | $1.66B | -0.6% | $295.34M | 17.8% | High-Velocity Churn |
-| **[Pump.fun Ecosystem](https://www.coingecko.com/en/categories/pump-fun)** | $656.89M | -0.9% | $123.22M | 18.8% | High-Velocity Churn |
-| **[DEX Aggregators](https://www.coingecko.com/en/categories/dex-aggregator)** | $817.19M | -1.0% | $57.15M | 7.0% | Cooling Laggard |
-| **[Real World Assets (RWA)](https://www.coingecko.com/en/categories/real-world-assets-rwa)** | $68.83B | -1.1% | $2.39B | 3.5% | Cooling Laggard |
-| **[DEX & AMM Venues](https://www.coingecko.com/en/categories/decentralized-exchange)** | $23.92B | -2.5% | $1.64B | 6.8% | Cooling Laggard |
+| **[AI Agents](https://www.coingecko.com/en/categories/ai-agents)** | $2.74B | +2.3% | $231.83M | 8.4% | Steady Accumulation |
+| **[Real World Assets (RWA)](https://www.coingecko.com/en/categories/real-world-assets-rwa)** | $71.64B | +1.7% | $827.73M | 1.2% | Steady Accumulation |
+| **[DEX & AMM Venues](https://www.coingecko.com/en/categories/decentralized-exchange)** | $25.14B | -0.3% | $1.28B | 5.1% | Cooling Laggard |
+| **[Solana Meme](https://www.coingecko.com/en/categories/solana-meme-coins)** | $1.74B | -0.8% | $200.43M | 11.5% | High-Velocity Churn |
+| **[Liquid Staking (LST)](https://www.coingecko.com/en/categories/liquid-staking)** | $900.13M | -1.1% | $154.59M | 17.2% | High-Velocity Churn |
+| **[DePIN](https://www.coingecko.com/en/categories/depin)** | $6.76B | -2.1% | $269.61M | 4.0% | Cooling Laggard |
+| **[DEX Aggregators](https://www.coingecko.com/en/categories/dex-aggregator)** | $846.05M | -2.4% | $45.05M | 5.3% | Cooling Laggard |
+| **[AI Agent Launchpads](https://www.coingecko.com/en/categories/ai-agent-launchpad)** | $635.52M | -3.5% | $143.54M | 22.6% | High-Velocity Churn |
+| **[LST Governance](https://www.coingecko.com/en/categories/liquid-staking-tokens)** | $45.03M | -4.2% | $89.29M | 198.3% | High-Velocity Churn |
+| **[Pump.fun Ecosystem](https://www.coingecko.com/en/categories/pump-fun)** | $646.24M | -7.1% | $105.90M | 16.4% | High-Velocity Churn |
 
 ---
 
